@@ -51,6 +51,10 @@ On a Mac, paste this into Terminal:
 curl -fsSL https://github.com/chingunhub/mongo-graphql-react/releases/latest/download/install.sh | bash
 ```
 
+The Mac installer opens the course in a browser window. You can close Terminal. To resume later, double-click **Forge Academy** on your Desktop or in your home folder’s **Applications** folder. The icon starts the local server for you. A bookmark only works while that server is running.
+
+**Upgrading from 0.5.2 or earlier on Mac?** If the icon opens a window saying `127.0.0.1 refused to connect`, run the same install command once [the latest release](https://github.com/chingunhub/mongo-graphql-react/releases/latest) is 0.5.3 or newer. The installer replaces the icon and keeps your progress. This fixes an issue where macOS could stop the course and its private MongoDB as soon as the launcher exited.
+
 To run it from this repo instead, you need [Node 24 or newer](https://nodejs.org) and [MongoDB](https://www.mongodb.com/try/download/community) running on `127.0.0.1:27017`.
 
 ```bash
@@ -124,6 +128,8 @@ The mentor follows the section, example and playback step you're looking at, or 
 Drag the helmet to move the launcher. Dock the panel, float it or open it on a second display. Minimizing during a call keeps the call live, with mute and hang-up in the toolbar. To stop the call, use **End** or close the mentor panel.
 
 ## Checking a source build
+
+For macOS packaging changes, use **Check Mac browser performance** on the candidate branch and **Check Mac update** after publishing. Both checks start the installed `.app` through Launch Services. Running `npm run app` alone skips this path. For a manual check, quit the course, open the desktop icon, wait ten seconds, reload, and confirm you can resume. Close the last window, wait for shutdown, then launch again from Applications.
 
 After `npm ci`, run `npm run typecheck`, `npm run test:platform` and `npm run verify:translations`. To exercise the built interface, run `npm run verify:studio -- --all`. This starts temporary services, uses a fresh profile and simulates voice without a microphone or API key. It checks all 62 lessons and all 75 briefs at six widths. Omit `-- --all` for the shorter learner journey. Set `FORGE_MONGOD` and `FORGE_CHROME` to the relevant executables if discovery fails.
 

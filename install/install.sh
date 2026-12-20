@@ -46,10 +46,14 @@ make_app() {
   <key>CFBundleExecutable</key><string>Forge Academy</string>
   <key>CFBundleIconFile</key><string>forge</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <!-- Chrome or the default browser owns the window. If macOS treats this
+       short-lived launcher as a foreground app, it can terminate the
+       detached server and private MongoDB as soon as the launcher exits. -->
+  <key>LSUIElement</key><true/>
 </dict>
 </plist>
 PLIST
-  printf '#!/bin/bash\nexec "%s" "%s"\n' "$FORGE_ROOT/runtime/node/bin/node" "$FORGE_ROOT/app/scripts/app.mjs" \
+  printf '#!/bin/bash\nexec "%s" "%s" "$@"\n' "$FORGE_ROOT/runtime/node/bin/node" "$FORGE_ROOT/app/scripts/app.mjs" \
     > "$bundle/Contents/MacOS/Forge Academy"
   chmod +x "$bundle/Contents/MacOS/Forge Academy"
   ln -sfn "$bundle" "$HOME/Desktop/Forge Academy.app"

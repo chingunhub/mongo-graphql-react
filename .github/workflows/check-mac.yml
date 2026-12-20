@@ -78,11 +78,18 @@ jobs:
           plutil -lint "$bundle/Info.plist"
           test -x "$bundle/MacOS/Forge Academy"
           test -s "$bundle/Resources/forge.icns"
-          # Exercise the desktop lifetime without opening a GUI on the runner.
+          # A direct Node launch misses macOS cleanup when a foreground app exits.
+          # Wait for the icon process to exit, then hold a window open long
+          # enough to catch both an early termination and a lost presence stream.
           launcher stop
-          launcher --no-open --stop-on-close
-          curl -fsSN --max-time 2 "$url/api/presence" > "$HOME/window" || test "$?" = 28
+          open -nW "$HOME/Desktop/Forge Academy.app" --args --no-open --stop-on-close
+          # Only curl's own timeout (28) should end the presence stream.
+          status=0
+          curl -fsN --max-time 10 "$url/api/presence" > "$HOME/window" || status=$?
+          test "$status" = 28
           grep -q ': open' "$HOME/window"
+          curl -fsS "$url/api/health" | jq -e '.ok and .reference == "running"'
+          curl -fsS "$url/api/progress/export" | jq -e --arg v "$AFTER" '.app == $v and .summary.done == 1'
           for attempt in {1..25}; do
             if ! curl -fs --max-time 2 "$url/api/health" >/dev/null; then break; fi
             sleep 1
