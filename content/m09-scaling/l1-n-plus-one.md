@@ -103,7 +103,7 @@ DataLoader matches results to keys **by position**. Your batch function must ret
   color: 'forge',
   input: { label: 'keys', docs: ['$$"u3"', '$$"u9"', '$$"u1"'], note: 'DataLoader asks for u3, u9, u1 — in that order. u9 was deleted last week.' },
   stages: [
-    { label: 'User.find($in)', docs: [{ _id: 'u1', name: 'Ada' }, { _id: 'u3', name: 'Linus' }], note: 'MongoDB returns 2 documents, in its own order. If you returned this array as-is, u3 would get Ada, u9 would get Linus, u1 would get nothing. **Silent data corruption.**' },
+    { label: 'User.find($in)', docs: [{ _id: 'u1', name: 'Ada' }, { _id: 'u3', name: 'Linus' }], note: 'MongoDB returns two documents for three keys. DataLoader rejects this short batch. A full-length array in the wrong order is more dangerous because it can silently assign the wrong authors.' },
     { label: 'Map by id', code: 'new Map(users.map(u => [String(u._id), u]))', docs: ['$$"u1" → Ada', '$$"u3" → Linus'] },
     { label: 'keys.map(…)', code: 'ids.map(id => byId.get(id) ?? null)', docs: [{ name: 'Linus' }, '$$null', { name: 'Ada' }], note: 'Back in key order, with `null` for the missing one. **This** is what the batch function returns.' },
   ],
@@ -113,6 +113,10 @@ DataLoader matches results to keys **by position**. Your batch function must ret
 That `ids.map(id => byId.get(id) ?? null)` line is the most important line in any batch function. Forgetting it is a bug that passes every test with one item.
 
 Also watch the **key type**: ObjectIds aren't `===` equal to each other, and the loader's cache uses `===` (via a Map). Normalize keys to strings — `load(String(issue.assignee))` — or you'll get cache misses and duplicate keys.
+
+```viz batch-bench
+{}
+```
 
 ### One loader per request
 

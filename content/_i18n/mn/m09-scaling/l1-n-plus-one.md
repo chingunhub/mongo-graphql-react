@@ -1,6 +1,6 @@
 ---
 title: N+1 асуудал ба DataLoader
-source: 2e21785e80b9636b3d0f586fe1456de54ce1866866e4c8141ca2955b9ca53412
+source: 2e6711724bc80b5397c59bcec631ed7073372e7510f956ef8e5c0d1554d27b81
 ---
 
 Чиний Taskforge API зөв ажиллаж байна. Одоо хэр их ажил хийж байгааг нь харъя. Энэ бол яг л ердийн board query:
@@ -103,7 +103,7 @@ DataLoader үр дүнг key-тэй **байрлалаар нь** тааруул
   color: 'forge',
   input: { label: 'keys', docs: ['$$"u3"', '$$"u9"', '$$"u1"'], note: 'DataLoader u3, u9, u1-ийг яг энэ дарааллаар асууна. u9 өнгөрсөн долоо хоногт устгагдсан.' },
   stages: [
-    { label: 'User.find($in)', docs: [{ _id: 'u1', name: 'Ada' }, { _id: 'u3', name: 'Linus' }], note: 'MongoDB өөрийн дарааллаар 2 document буцаана. Энэ array-г яг байгаагаар нь буцаавал u3 Ada-г, u9 Linus-ийг авч, u1 юу ч авахгүй. **Чимээгүй өгөгдөл эвдрэл.**' },
+    { label: 'User.find($in)', docs: [{ _id: 'u1', name: 'Ada' }, { _id: 'u3', name: 'Linus' }], note: 'Гурван key-д MongoDB хоёр document буцаана. Урт зөрсөн тул DataLoader batch-ийг бүхэлд нь буцаана. Харин урт нь таарч, дараалал нь зөрсөн бол зохиогчид чимээгүй солигдож болно.' },
     { label: 'id-аар Map болгох', code: 'new Map(users.map(u => [String(u._id), u]))', docs: ['$$"u1" → Ada', '$$"u3" → Linus'] },
     { label: 'keys.map(…)', code: 'ids.map(id => byId.get(id) ?? null)', docs: [{ name: 'Linus' }, '$$null', { name: 'Ada' }], note: 'Key-үүдийн дараалалд буцаж, байхгүй нэгэнд нь `null`. Batch function-ы буцаах зүйл **энэ**.' },
   ],
@@ -113,6 +113,10 @@ DataLoader үр дүнг key-тэй **байрлалаар нь** тааруул
 `ids.map(id => byId.get(id) ?? null)` гэсэн мөр бол ямар ч batch function-ы хамгийн чухал мөр. Мартвал нэг item-тэй бүх тестийг давчихдаг bug гарна.
 
 **Key-ийн төрлийг** ч анзаар. ObjectId-ууд бие биетэйгээ `===` тэнцдэггүй, харин loader-ийн cache `===`-ээр (Map-аар дамжуулан) харьцуулдаг. Key-г string болгон normalize хий, `load(String(issue.assignee))` шиг. Үгүй бол cache алдаж, key-үүд давхардана.
+
+```viz batch-bench
+{}
+```
 
 ### Request бүрт нэг loader
 

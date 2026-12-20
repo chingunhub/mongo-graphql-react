@@ -94,6 +94,10 @@ Here's the query from lesson 1. Step through it and watch which resolver runs wh
 }
 ```
 
+```viz selection-lab
+{}
+```
+
 ### The default resolver
 
 When you don't write a resolver for a field, GraphQL uses this (simplified):

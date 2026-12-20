@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type CurriculumData, type ItemSummary, type ModuleSummary } from './api';
 import { usePath, onLinkClick } from './router';
 import { Sidebar } from './components/Sidebar';
@@ -13,23 +13,14 @@ import { useReferenceStatus } from './components/useReference';
 import { allowUnload } from './unloadGuard';
 import { setLanguage, t } from './i18n';
 import { Splitter, usePaneSize } from './components/Splitter';
-import { MentorPanel, type MentorItem } from './components/MentorPanel';
+import type { MentorItem } from './components/MentorPanel';
+import { useMentorDesk } from './components/MentorDesk';
+import { say, useNarrow } from './components/Workbench';
+import { Finder } from './components/Finder';
+import { PanelLeft, Search, Sun, Moon, SunMoon, Activity, RotateCcw, Power } from 'lucide-react';
 
-interface Ctx {
-  data: CurriculumData | null;
-  refresh: () => Promise<void>;
-  find: (key: string) => { mod: ModuleSummary; item: ItemSummary; index: number } | null;
-  neighbors: (key: string) => { prev?: ItemSummary; next?: ItemSummary };
-}
-export const CurriculumContext = createContext<Ctx>(null!);
-export const useCurriculum = () => useContext(CurriculumContext);
-
-export function partColor(part: string) {
-  if (/mongo/i.test(part)) return 'var(--mongo)';
-  if (/client|react/i.test(part)) return 'var(--react)';
-  if (/graphql|server/i.test(part)) return 'var(--gql)';
-  return 'var(--forge)';
-}
+import { CurriculumContext, type CurriculumState } from './curriculum';
+export { CurriculumContext } from './curriculum';
 
 function useTheme() {
   const [theme, setTheme] = useState<string>(() => {
@@ -58,28 +49,37 @@ export function App() {
   const path = usePath();
   const onTask = /^\/(?:learn|review)\/m\d\d\/(?!l\d)/.test(path);
   const [collapsedPref, setCollapsed] = useState<boolean | null>(null);
-  // Tasks need the width: collapse the curriculum there unless the user opened it.
-  const collapsed = collapsedPref ?? onTask;
-  useEffect(() => setCollapsed(null), [onTask]);
+  const [searching, setSearching] = useState(false);
   const { theme, next: nextTheme } = useTheme();
-  const [sidebarW, setSidebarW] = usePaneSize('sidebar', { min: 200, max: 520 });
-  const [mentorW, setMentorW] = usePaneSize('mentor', { min: 320, max: 900 });
-  // The drawer stays open across items and visits until the learner closes it.
-  const [mentorOpen, setMentorOpenState] = useState(() => {
-    try {
-      return localStorage.getItem('forge-mentor-open') === '1';
-    } catch {
-      return false;
-    }
-  });
-  const setMentorOpen = (open: boolean) => {
-    setMentorOpenState(open);
-    try {
-      localStorage.setItem('forge-mentor-open', open ? '1' : '0');
-    } catch {
-      /* not remembered */
-    }
-  };
+  const [sidebarW, setSidebarW] = usePaneSize('sidebar', { min: 245, max: 430 });
+  const narrow = useNarrow('(max-width: 1160px)');
+  const laptop = useNarrow('(max-width: 1530px)');
+  useEffect(() => {
+    setCollapsed(null);
+    document.querySelector('.main')?.scrollTo(0, 0);
+  }, [path]);
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === 'k' &&
+        !e.altKey &&
+        !e.shiftKey &&
+        !e.isComposing &&
+        !(e.target as HTMLElement)?.closest?.('input,textarea,select,dialog,.mentor-host')
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) setSearching(true);
+      }
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
+        if (document.querySelector('.shell.mobile-open')) setCollapsed(true);
+        document.querySelectorAll('details.menu[open]').forEach((el) => el.removeAttribute('open'));
+      }
+    };
+    window.addEventListener('keydown', keys, true);
+    return () => window.removeEventListener('keydown', keys, true);
+  }, []);
   const ref = useReferenceStatus();
 
   const refresh = useCallback(async () => {
@@ -96,7 +96,7 @@ export function App() {
     void refresh();
   }, [refresh]);
 
-  const ctx = useMemo<Ctx>(() => {
+  const ctx = useMemo<CurriculumState>(() => {
     const flat: { mod: ModuleSummary; item: ItemSummary }[] = [];
     for (const mod of data?.modules ?? []) for (const item of mod.items) flat.push({ mod, item });
     return {
@@ -115,13 +115,25 @@ export function App() {
 
   // Students work toward the stage they're in, not a share of the whole course.
   const progress = stageProgress(data?.modules ?? []);
-  const { stage, done, total } = progress.find((p) => p.done < p.total) ?? progress[progress.length - 1];
+  const module = path.match(/^\/(?:learn|review)\/(m\d\d)\//)?.[1];
+  const projectStage = path.startsWith('/relaydesk')
+    ? 3
+    : path.startsWith('/taskforge')
+      ? progress[0].done < progress[0].total
+        ? 1
+        : 2
+      : undefined;
+  const activeStage = projectStage ?? data?.modules.find((mod) => mod.id === module)?.stage;
+  const { stage, done, total } =
+    progress.find((p) => p.stage.number === activeStage) ??
+    progress.find((p) => p.done < p.total) ??
+    progress[progress.length - 1];
 
   let page: React.ReactNode = null;
   const m = path.match(/^\/learn\/(m\d\d)\/([^/]+)/);
   const openItem = m && data ? ctx.find(`${m[1]}/${m[2]}`) : undefined;
   let mentorItem: MentorItem | null = null;
-  if (openItem) {
+  if (openItem && !openItem.item.locked) {
     const { mod, item } = openItem;
     // Forge steps share one thread per project; the server uses the same rule.
     const project = item.kind !== 'lesson' && item.workspace ? item.workspace : null;
@@ -140,8 +152,19 @@ export function App() {
       scope: project ? `project-${project}` : item.key,
     };
   }
+  const mentor = useMentorDesk(mentorItem);
+  const drawer = narrow || (laptop && (onTask || mentor.docked)) || (onTask && mentor.docked);
+  const collapsed = collapsedPref ?? (drawer || !m || onTask);
+  const overlay = drawer && !collapsed;
   const reviewMatch = path.match(/^\/review\/(m\d\d)\/([^/]+)$/);
-  if (reviewMatch) page = <TaskView key={'review:' + reviewMatch[1] + '/' + reviewMatch[2]} itemKey={reviewMatch[1] + '/' + reviewMatch[2]} review />;
+  if (reviewMatch)
+    page = (
+      <TaskView
+        key={'review:' + reviewMatch[1] + '/' + reviewMatch[2]}
+        itemKey={reviewMatch[1] + '/' + reviewMatch[2]}
+        review
+      />
+    );
   else if (path === '/' || path === '') page = <Home />;
   else if (path.startsWith('/taskforge')) page = <TaskforgePage />;
   else if (path.startsWith('/relaydesk')) page = <RelaydeskPage />;
@@ -158,43 +181,70 @@ export function App() {
     <CurriculumContext.Provider value={ctx}>
       <div
         className={
-          'shell' +
+          'shell studio' +
+          (onTask ? ' coding' : '') +
           (collapsed ? ' collapsed' : '') +
-          (collapsedPref === false ? ' mobile-open' : '') +
-          (mentorOpen ? ' mentor-open' : '')
+          (overlay ? ' mobile-open' : '') +
+          (mentor.docked ? ' has-desk' : '')
         }
         style={
           {
             '--sidebar-w': sidebarW ? `${sidebarW}px` : undefined,
-            '--mentor-w': mentorW ? `${mentorW}px` : undefined,
+            '--mentor-w': mentor.width ? `${mentor.width}px` : undefined,
           } as React.CSSProperties
         }
       >
         <header className="topbar">
           <button
             className="icon-btn"
-            title="Toggle sidebar"
-            onClick={() =>
-              setCollapsed(window.matchMedia('(max-width: 900px)').matches ? collapsedPref === false : !collapsed)
-            }
+            title={say('Toggle sidebar', 'Хөтөлбөрийг нээх')}
+            aria-expanded={!collapsed}
+            aria-controls="course-list"
+            onClick={() => setCollapsed(!collapsed)}
           >
-            ☰
+            <PanelLeft size={19} />
           </button>
           <a href="/" className="brand" onClick={onLinkClick}>
             <img src="/forge.svg" alt="" />
-            Forge Academy
+            <span>
+              Forge<span className="brand-tail"> Academy</span>
+            </span>
           </a>
+          <button
+            type="button"
+            className="icon-btn find-trigger"
+            title={say('Search the course', 'Хөтөлбөрөөс хайх')}
+            onClick={() => setSearching(true)}
+          >
+            <Search size={16} />
+            <span>{say('Search', 'Хайх')}</span>
+            <kbd>{/Mac/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
+          </button>
           <div className="spacer" />
           <UpdateNotice />
-          <a href="/taskforge" className="icon-btn" onClick={onLinkClick} title="Your capstone project">
-            ⚒ Taskforge
+          <a
+            href="/taskforge"
+            className="icon-btn"
+            onClick={onLinkClick}
+            aria-current={path === '/taskforge' ? 'page' : undefined}
+            title="Your capstone project"
+          >
+            Taskforge
           </a>
-          <a href="/relaydesk" className="icon-btn" onClick={onLinkClick} title="Your connected systems project">
+          <a
+            href="/relaydesk"
+            className="icon-btn"
+            onClick={onLinkClick}
+            aria-current={path === '/relaydesk' ? 'page' : undefined}
+            title="Your connected systems project"
+          >
             Relaydesk
           </a>
           <details className="menu">
             <summary className="icon-btn" title={`Reference API (used by live examples): ${ref.status}`}>
-              <span className={'status-dot ' + ref.status} /> API
+              <Activity size={16} />
+              <span className={'status-dot ' + ref.status} />
+              <span className="api-label">API</span>
             </summary>
             <div className="menu-pop card">
               <p>
@@ -208,7 +258,7 @@ export function App() {
                   location.reload();
                 }}
               >
-                ↺ Reset demo data
+                <RotateCcw size={14} /> Reset demo data
               </button>
               <button
                 className="btn small"
@@ -224,12 +274,15 @@ export function App() {
                     '<p style="font-family:system-ui;padding:40px">Forge Academy server stopped. You can close this window.</p>';
                 }}
               >
-                ⏻ Quit server
+                <Power size={14} /> Quit server
               </button>
             </div>
           </details>
           {data && (
-            <div className="progress-pill" title={`Stage ${stage.number}, ${stage.name}: ${done} of ${total} items done`}>
+            <div
+              className="progress-pill"
+              title={`Stage ${stage.number}, ${stage.name}: ${done} of ${total} items done`}
+            >
               Stage {stage.number}
               <div className="progress-bar">
                 <div style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
@@ -237,19 +290,25 @@ export function App() {
               {done}/{total}
             </div>
           )}
+          {mentor.button}
           <button
-            className={'icon-btn mentor-btn' + (mentorOpen ? ' active' : '')}
-            onClick={() => setMentorOpen(!mentorOpen)}
-            title={t('mentor.buttonTitle')}
-            aria-pressed={mentorOpen}
+            className="icon-btn theme-button"
+            onClick={nextTheme}
+            title={'Theme: ' + theme + ' · auto → dark → light'}
           >
-            {t('mentor.button')}
-          </button>
-          <button className="icon-btn" onClick={nextTheme} title="Theme: auto → dark → light">
-            {theme === 'auto' ? '◐' : theme === 'dark' ? '☾' : '☀'}
+            {theme === 'auto' ? <SunMoon size={18} /> : theme === 'dark' ? <Moon size={17} /> : <Sun size={18} />}
           </button>
         </header>
-        <Sidebar path={path} />
+        {overlay && (
+          <button
+            type="button"
+            className="sidebar-shade"
+            aria-label="Close course list"
+            onClick={() => setCollapsed(true)}
+          />
+        )}
+        <Sidebar path={path} visible={!collapsed} />
+        {searching && <Finder close={() => setSearching(false)} />}
         <Splitter
           className="sidebar-splitter"
           axis="x"
@@ -264,21 +323,14 @@ export function App() {
               <p>{error}</p>
             </div>
           )}
-          {data?.progressRecovery && <div className="callout caution" role="status">{data.progressRecovery}</div>}
+          {data?.progressRecovery && (
+            <div className="callout caution" role="status">
+              {data.progressRecovery}
+            </div>
+          )}
           {page}
         </main>
-        {mentorOpen && (
-          <>
-            <Splitter
-              className="mentor-splitter"
-              axis="x"
-              label="Resize mentor"
-              onDrag={(x) => setMentorW(window.innerWidth - x)}
-              onReset={() => setMentorW(null)}
-            />
-            <MentorPanel item={mentorItem} onClose={() => setMentorOpen(false)} />
-          </>
-        )}
+        {mentor.body}
       </div>
     </CurriculumContext.Provider>
   );

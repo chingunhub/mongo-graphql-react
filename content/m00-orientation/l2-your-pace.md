@@ -13,7 +13,7 @@ The course has three stages, and you can see your progress through each one on t
 | --- | --- | --- |
 | **1. Backend** | 0–9 | The goal. MongoDB, Mongoose and a complete GraphQL API |
 | **2. Full stack** | 10–13 | A stretch. You write real React and finish the app |
-| **3. Real systems** | 14–24 | Take the modules you need, when you need them |
+| **3. Real systems** | 14–25 | Take the modules you need, when you need them |
 
 Finishing Stage 1 is finishing. You'll have built a real backend, one layer at a time, and that's a good place to stop, or to rest for a while before you go on. Stage 3 doesn't need Stage 2 to unlock, though its later modules do use React.
 
@@ -21,11 +21,9 @@ Finishing Stage 1 is finishing. You'll have built a real backend, one layer at a
 
 It depends on how much time you've got, and there's no prize for rushing. A session here means one sitting.
 
-| Sessions a week | Items each session | Stage 1 | Through Stage 2 |
-| --- | --- | --- | --- |
-| 5 | 6–9 | About 2 weeks | 2–3 weeks |
-| 3–4 | About 3 | 5–6 weeks | 6–8 weeks |
-| 2 | About 3 | About 9 weeks | About 12 weeks |
+```viz pace-lab
+{}
+```
 
 These are estimates, and some items take much longer than others, so don't worry if your weeks don't match. Coming back regularly matters more than how much you do at once.
 

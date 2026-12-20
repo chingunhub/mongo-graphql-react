@@ -1,6 +1,6 @@
 ---
 title: "Validation: дүрэм, алдаа, мөн validator биш нэг зүйл"
-source: 23ea81ea040b65a170aaeeab7d54bb6428cee5f3f12a49facb9f852daeaabfeb
+source: 3c41b0d51ead1a062aa45fcfb0a8c6a8d9ff5fb8ce72a76a9bb87c2603beb068
 ---
 
 Validation бол муу өгөгдөл орж ирэхээс өмнө чиний data layer *үгүй* гэж хэлэх мөч. API-ийн алдааны мессеж хамгийн түрүүнд эндээс төрдөг: user хоёр үсэгтэй гарчигтай form илгээхэд харагдах мессеж анх Mongoose validator-оос гарсан байдаг. Тиймээс хоёр талыг нь үзье: дүрэм бичих, тэр дүрмээс гарах error-ыг унших.
@@ -97,6 +97,10 @@ try {
 
 > [!NOTE]
 > Хуучин код, tutorial-ууд `doc.validateSync()` хэрэглэж байдаг. Энэ одоо ч ажиллах боловч **Mongoose 9-д deprecated** болсон, бас async validator-уудыг алгасна. `await doc.validate()`-ийг илүүд үз. Deprecated API-г анзаарч сурах нь том codebase дээр хэрэгтэй чадвар. Хуучин major version дээр бичигдсэн кодыг өвлөх нь олонтоо тохиолдоно.
+
+```viz document-lab
+{}
+```
 
 ## ValidationError-ыг унших
 

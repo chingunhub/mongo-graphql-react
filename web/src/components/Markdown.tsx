@@ -1,6 +1,6 @@
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Children, isValidElement, type ReactNode } from 'react';
+import { Children, Component, isValidElement, type ReactNode } from 'react';
 import { CodeBlock, parseMeta } from './CodeBlock';
 import { GraphQLTry } from './GraphQLTry';
 import { Checkpoint, Quiz } from './Quiz';
@@ -19,7 +19,23 @@ function parseSpec(text: string): unknown {
 }
 
 function VizError({ msg }: { msg: string }) {
-  return <div className="callout caution">Diagram error: {msg}</div>;
+  return (
+    <div className="viz-error callout caution" role="alert">
+      Diagram error: {msg}
+    </div>
+  );
+}
+
+// A bad diagram must never unmount a learner's live editor or current draft.
+class ExampleGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed) return <VizError msg="This example could not load. Your workspace is still available." />;
+    return this.props.children;
+  }
 }
 
 /**
@@ -87,12 +103,25 @@ function textOf(node: ReactNode): string {
 const components = (authored: boolean): Components => ({
   pre({ node }) {
     const code = node?.children?.[0] as
-      | { type: string; tagName?: string; properties?: { className?: string[] }; data?: { meta?: string }; children?: { value?: string }[] }
+      | {
+          type: string;
+          tagName?: string;
+          properties?: { className?: string[] };
+          data?: { meta?: string };
+          children?: { value?: string }[];
+        }
       | undefined;
     if (!code || code.tagName !== 'code') return <pre>{textOf(node as never)}</pre>;
     const lang = (code.properties?.className?.[0] ?? '').replace('language-', '');
     const text = (code.children ?? []).map((c) => c.value ?? '').join('');
-    return <>{renderFence(lang, code.data?.meta, text, authored)}</>;
+    const rendered = renderFence(lang, code.data?.meta, text, authored);
+    return authored && /^(viz(-.*)?|graphql-try)$/.test(lang) ? (
+      <div className="lesson-example" tabIndex={-1}>
+        <ExampleGuard>{rendered}</ExampleGuard>
+      </div>
+    ) : (
+      <>{rendered}</>
+    );
   },
   blockquote({ children }) {
     const arr = Children.toArray(children).filter((c) => !(typeof c === 'string' && !c.trim()));
@@ -133,7 +162,12 @@ const components = (authored: boolean): Components => ({
   a({ href, children }) {
     const internal = href?.startsWith('/');
     return (
-      <a href={href} onClick={internal ? onLinkClick : undefined} target={internal ? undefined : '_blank'} rel="noreferrer">
+      <a
+        href={href}
+        onClick={internal ? onLinkClick : undefined}
+        target={internal ? undefined : '_blank'}
+        rel="noreferrer"
+      >
         {children}
       </a>
     );

@@ -5,7 +5,7 @@ const JOURNEYS: { id: Journey; label: string }[] = [
   { id: 'query', label: 'Read the inbox' },
   { id: 'triage', label: 'Triage a ticket' },
   { id: 'delivery', label: 'Deliver an event' },
-  { id: 'recovery', label: 'Recover after an effect' },
+  { id: 'recovery', label: 'Recover after a crash' },
 ];
 
 export function RelaydeskMap({ openFile }: { openFile: (path: string) => void }) {
@@ -17,7 +17,6 @@ export function RelaydeskMap({ openFile }: { openFile: (path: string) => void })
       journeys={JOURNEYS}
       framesFor={(id) => relaydeskJourney(id as Journey)}
       firstPiece="inbox"
-      intro="Every checkpoint owns real files. Select a piece to see its responsibility, source and lesson."
       openFile={openFile}
     />
   );

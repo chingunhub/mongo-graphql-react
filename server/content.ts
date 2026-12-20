@@ -4,6 +4,7 @@ import matter from 'gray-matter';
 import { CONTENT_DIR } from './paths.js';
 import type { Files } from './runner.js';
 import type { Language } from '../shared/languages.js';
+import { practiceGuide } from './practice-guide.js';
 
 export type TaskKind = 'drill' | 'forge' | 'bughunt';
 
@@ -38,6 +39,7 @@ export interface TaskItem {
   base?: string;
   /** Lessons to go back to when stuck, as item keys. */
   needs: string[];
+  example?: import('../shared/examples.js').PracticeExample;
   instructions: string;
   hints: string[];
   starter: Files;
@@ -165,7 +167,7 @@ export function loadCurriculum(language: Language = 'en'): Curriculum {
           preview: data.preview,
           workspace: data.workspace,
           base: data.base,
-          needs: data.needs ?? [],
+          ...practiceGuide(key,data.needs??[],byKey,language),
           instructions,
           hints,
           starter: readTree(join(taskDir, 'starter')),

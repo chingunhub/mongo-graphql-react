@@ -10,12 +10,14 @@ export interface ItemSummary {
   id: string;
   title: string;
   minutes?: number;
+  examples?: import('../../shared/examples').Example[];
   done?: boolean;
   summary?: string;
   workspace?: string;
   step?: number;
   status?: 'new' | 'started' | 'passed';
   locked?: boolean;
+  prerequisite?: { key: string; title: string; project: string; count: number };
 }
 
 export interface ModuleSummary {
@@ -51,6 +53,7 @@ export interface TaskData extends ItemSummary {
   hints: string[];
   hintCount: number;
   needs: { key: string; title: string }[];
+  example?: import('../../shared/examples').PracticeExample;
   attempts: number;
   lastResult?: { passed: number; total: number; at: string };
   solutionAvailable: boolean;
@@ -87,6 +90,7 @@ export interface CompileError {
   lineText?: string;
 }
 export interface RunOutput {
+  trace?: import('../../shared/trace').RunTrace;
   mode: 'run' | 'test';
   ok: boolean;
   logs: LogLine[];
@@ -112,9 +116,14 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   return json as T;
 }
 
-export const itemUrl = (key: string, review: boolean | string = false) => `/api/${review ? 'review/items' : 'items'}/${key}`;
+export const itemUrl = (key: string, review: boolean | string = false) =>
+  `/api/${review ? 'review/items' : 'items'}/${key}`;
 
-export const saveBody = (files: Files, version: SaveVersion | undefined, review: boolean | string = false) => ({ files, version, cycle: review });
+export const saveBody = (files: Files, version: SaveVersion | undefined, review: boolean | string = false) => ({
+  files,
+  version,
+  cycle: review,
+});
 
 export const api = {
   relaydeskSource: (kind: 'mine' | 'reference') =>
@@ -133,29 +142,34 @@ export const api = {
     call<RelaydeskService>('POST', '/api/relaydesk/' + kind + '/start', {
       redis,
     }),
-  stopRelaydesk: (kind: 'mine' | 'reference') =>
-    call<RelaydeskService>('POST', '/api/relaydesk/' + kind + '/stop'),
+  stopRelaydesk: (kind: 'mine' | 'reference') => call<RelaydeskService>('POST', '/api/relaydesk/' + kind + '/stop'),
   exportRelaydesk: (kind: 'mine' | 'reference') =>
-    call<{ directory: string; mode: string; complete: boolean }>(
-      'POST',
-      '/api/relaydesk/' + kind + '/export',
-    ),
+    call<{ directory: string; mode: string; complete: boolean }>('POST', '/api/relaydesk/' + kind + '/export'),
 
   curriculum: () => call<CurriculumData>('GET', '/api/curriculum'),
   item: <T>(key: string, review: boolean | string = false) => call<T>('GET', itemUrl(key, review)),
   completeLesson: (key: string) => call('POST', `${itemUrl(key)}/complete`),
-  save: (key: string, files: Files, version?: SaveVersion, review: boolean | string = false) => call('POST', `${itemUrl(key, review)}/save`, saveBody(files, version, review)),
-  run: (key: string, files: Files, review: boolean | string = false) => call<RunOutput>('POST', `${itemUrl(key, review)}/run`, { files, persist: false, cycle: review }),
-  submit: (key: string, files: Files, review: boolean | string = false) => call<RunOutput>('POST', `${itemUrl(key, review)}/submit`, { files, persist: false, cycle: review }),
-  hint: (key: string, review: boolean | string = false) => call<{ hints: string[] }>('POST', `${itemUrl(key, review)}/hint`, { cycle: review }),
-  solution: (key: string, review: boolean | string = false) => call<{ files: Files }>('POST', `${itemUrl(key, review)}/solution`, { cycle: review }),
+  save: (key: string, files: Files, version?: SaveVersion, review: boolean | string = false) =>
+    call('POST', `${itemUrl(key, review)}/save`, saveBody(files, version, review)),
+  run: (key: string, files: Files, review: boolean | string = false, comparison = false) =>
+    call<RunOutput>('POST', `${itemUrl(key, review)}/run`, { files, persist: false, cycle: review, comparison }),
+  submit: (key: string, files: Files, review: boolean | string = false) =>
+    call<RunOutput>('POST', `${itemUrl(key, review)}/submit`, { files, persist: false, cycle: review }),
+  hint: (key: string, review: boolean | string = false) =>
+    call<{ hints: string[] }>('POST', `${itemUrl(key, review)}/hint`, { cycle: review }),
+  solution: (key: string, review: boolean | string = false) =>
+    call<{ files: Files }>('POST', `${itemUrl(key, review)}/solution`, { cycle: review }),
   reset: (key: string, path: string, review: boolean | string = false) =>
     call<{ path: string; content: string }>('POST', `${itemUrl(key, review)}/reset`, {
-      path, persist: false, cycle: review,
+      path,
+      persist: false,
+      cycle: review,
     }),
   preview: (key: string, files: Files, review: boolean | string = false) =>
     call<{ ok: boolean; url: string; compileErrors?: CompileError[] }>('POST', `${itemUrl(key, review)}/preview`, {
-      files, persist: false, cycle: review,
+      files,
+      persist: false,
+      cycle: review,
     }),
   settings: (s: Partial<CurriculumData['settings']>) => call('PUT', '/api/settings', s),
   review: () => call<ReviewSession>('GET', '/api/review'),
@@ -169,8 +183,7 @@ export const api = {
       { reseed },
     ),
   restartReference: () => call<{ status: string; log: string[] }>('POST', '/api/reference/restart'),
-  update: () =>
-    call<{ current: string | null; latest: string | null; command: string | null }>('GET', '/api/update'),
+  update: () => call<{ current: string | null; latest: string | null; command: string | null }>('GET', '/api/update'),
   launch: (reseed = false) =>
     call<{
       server: LaunchInfo;
@@ -178,10 +191,7 @@ export const api = {
     }>('POST', '/api/launch', { reseed }),
   launchStatus: () => call<LaunchInfo>('GET', '/api/launch'),
   taskforgeSource: (kind: 'mine' | 'reference') =>
-    call<{ entries: ProjectFile[]; passed: number; total: number }>(
-      'GET',
-      '/api/taskforge/' + kind + '/source',
-    ),
+    call<{ entries: ProjectFile[]; passed: number; total: number }>('GET', '/api/taskforge/' + kind + '/source'),
   taskforgeFile: (kind: 'mine' | 'reference', path: string) =>
     call<{ path: string; content: string }>(
       'GET',

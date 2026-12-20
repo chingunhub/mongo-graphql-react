@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { loadCurriculum, taskStart, type TaskItem } from '../server/content';
+import { BESPOKE } from '../web/src/viz/bespoke';
 import { ROOT } from '../server/paths';
 import { milestones, stages } from '../shared/stages';
+import { exampleBlocks } from '../shared/examples';
 test('every module sits in a stage, and the stages run in course order', () => {
   const cur = loadCurriculum();
   const known = stages.map((stage) => stage.number as number);
@@ -39,22 +41,13 @@ test('every expansion task exposes its focus files, hints and executable tests',
     for (const path of task.readonly)
       assert.ok(Object.hasOwn(base, path), task.key + ': missing helper ' + path);
     if (task.preview) assert.ok(Object.hasOwn(base, task.preview), task.key + ': missing preview');
+    else assert.ok(base['playground.ts'] || base['playground.tsx'], task.key + ': missing playground');
     assert.ok(Object.keys(task.solution).length > 0, task.key + ' needs a separate reference');
   }
 });
 test('new lesson visual specifications parse and name supported components', () => {
   const cur = loadCurriculum();
-  const bespoke = new Set([
-    'tenant-cache',
-    'delivery-lab',
-    'stack-map',
-    'objectid',
-    'nullability',
-    'cache',
-    'blast-radius',
-    'dual-write',
-    'retry-lab',
-  ]);
+  const bespoke = new Set(Object.keys(BESPOKE));
   let lessons = 0,
     visuals = 0;
   for (const item of cur.byKey.values())
@@ -82,6 +75,40 @@ const walk = (dir: string): string[] =>
     const path = join(dir, name);
     return statSync(path).isDirectory() ? walk(path) : [path];
   });
+
+test('all lesson, brief and hint diagrams have complete frames in both course views',()=>{
+  for(const language of ['en','mn'] as const){
+    const cur=loadCurriculum(language);
+    let briefCount=0;
+    for(const item of cur.byKey.values()){
+      const sources=item.kind==='lesson'?[item.body]:[item.instructions,...item.hints];
+      for(const body of sources)for(const block of exampleBlocks(body)){
+        const diagnostic=item.key+' '+block.title+' '+language;
+        if(item.kind!=='lesson')briefCount++;
+        if(block.type==='query')continue;
+        if(block.type==='lab')assert.ok(Object.hasOwn(BESPOKE,block.kind),diagnostic);
+        const value=block.source.split('\n').slice(1,-1).join('\n').trim();
+        // This is the same trusted, checked-in content as the visual parser above.
+        const spec=value?new Function('return ('+value+');')():{};
+        if(block.kind==='pipeline'){
+          assert.ok(spec.stages.length,diagnostic);
+          for(const frame of [spec.input,...spec.stages])assert.ok(Array.isArray(frame.docs),diagnostic+' '+frame.label);
+        }
+        if(block.kind==='sequence'||block.kind==='flow'){
+          const nodes=block.kind==='sequence'?spec.actors:spec.nodes;
+          const ids=new Set(nodes.map((a:{id:string})=>a.id));
+          assert.ok(ids.size>0,diagnostic);
+          assert.equal(ids.size,nodes.length,diagnostic);
+          for(const link of (block.kind==='sequence'?spec.steps:spec.edges)){
+            assert.ok(ids.has(link.from)&&ids.has(link.to),diagnostic+' '+link.from+' → '+link.to);
+          }
+        }
+        if (block.kind==='tree') assert.ok(spec.root?.label,diagnostic);
+      }
+    }
+    assert.ok(briefCount>=25);
+  }
+});
 const shared = (...entries: string[]) =>
   entries
     .map((entry) => join(ROOT, entry))
@@ -123,14 +150,17 @@ test('the license is the full AGPL text and package.json agrees', () => {
   assert.match(license, /END OF TERMS AND CONDITIONS/);
   assert.equal(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).license, 'AGPL-3.0-only');
 });
-test('every Stage 1 task links back to the lessons it depends on', () => {
+test('every task links back to one or two earlier lessons and a concrete example', () => {
   const cur = loadCurriculum();
   const tasks = cur.modules
-    .filter((mod) => mod.stage === 1)
     .flatMap((mod) => mod.items)
     .filter((item): item is TaskItem => item.kind !== 'lesson');
-  assert.equal(tasks.length, 30);
+  assert.equal(tasks.length, 75);
   for (const task of tasks) {
+    assert.ok(task.example && task.needs.includes(task.example.key));
+    const lesson = cur.byKey.get(task.example.key);
+    assert.ok(lesson?.kind==='lesson' && lesson.body.replaceAll('\r\n','\n').includes(task.example.source),task.key);
+    assert.ok(task.example.question.includes('?'),task.key);
     assert.ok(task.needs.length >= 1 && task.needs.length <= 2, task.key + ' needs one or two lessons');
     for (const key of task.needs) {
       assert.equal(cur.byKey.get(key)?.kind, 'lesson', task.key + ' links to ' + key);

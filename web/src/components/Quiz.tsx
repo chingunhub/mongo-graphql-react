@@ -1,13 +1,23 @@
 import { useState } from 'react';
-import { useCurriculum } from '../App';
+import { useCurriculum } from '../curriculum';
 import { t } from '../i18n';
 import { onLinkClick } from '../router';
 import { InlineMd } from '../viz/InlineMd';
+import { useReadingValue } from './ReadingState';
+import { say } from './Workbench';
 
 function parseQuestion(source: string) {
   const lines = source.trim().split('\n');
-  const q = lines.find((l) => l.startsWith('Q:'))?.slice(2).trim() ?? '';
-  const lesson = lines.find((l) => l.startsWith('L:'))?.slice(2).trim() ?? '';
+  const q =
+    lines
+      .find((l) => l.startsWith('Q:'))
+      ?.slice(2)
+      .trim() ?? '';
+  const lesson =
+    lines
+      .find((l) => l.startsWith('L:'))
+      ?.slice(2)
+      .trim() ?? '';
   const options = lines
     .filter((l) => /^- \[[ x]\]/.test(l))
     .map((l) => ({ text: l.replace(/^- \[[ x]\]\s*/, ''), right: l.startsWith('- [x]') }));
@@ -30,7 +40,12 @@ function parseQuestion(source: string) {
  */
 export function Quiz({ source, onAnswer }: { source: string; onAnswer?: (right: boolean) => void }) {
   const { q, options, explain } = parseQuestion(source);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useReadingValue<number | null>(
+    'quiz',
+    source,
+    null,
+    (v) => v === null || (Number.isInteger(v) && !!options[v]),
+  );
   const answered = picked !== null;
   return (
     <div className="quiz">
@@ -88,9 +103,22 @@ const READY_SHARE = 0.8;
 export function Checkpoint({ source }: { source: string }) {
   const { data } = useCurriculum();
   const questions = source.split(/^---$/m).map(parseQuestion);
-  const [picked, setPicked] = useState<(number | null)[]>(() => questions.map(() => null));
-  const titleOf = (key: string) =>
-    data?.modules.flatMap((m) => m.items).find((i) => i.key === key)?.title ?? key;
+  const [picked, setPicked, scope] = useReadingValue<(number | null)[]>(
+    'checkpoint',
+    source,
+    questions.map(() => null),
+    (values) =>
+      Array.isArray(values) &&
+      values.length === questions.length &&
+      values.every((v, i) => v === null || (Number.isInteger(v) && !!questions[i].options[v])),
+  );
+  const [at, jump] = useState(() =>
+    Math.max(
+      0,
+      picked.findIndex((v) => v === null),
+    ),
+  );
+  const titleOf = (key: string) => data?.modules.flatMap((m) => m.items).find((i) => i.key === key)?.title ?? key;
   const lessonLink = (key: string) => (
     <a href={`/learn/${key}`} onClick={onLinkClick}>
       {titleOf(key)}
@@ -107,11 +135,27 @@ export function Checkpoint({ source }: { source: string }) {
 
   return (
     <div className="checkpoint">
+      {scope && (
+        <div className="checkpoint-path">
+          {questions.map((q, i) => (
+            <button
+              type="button"
+              key={i}
+              aria-current={at === i ? 'step' : undefined}
+              className={picked[i] === null ? '' : q.options[picked[i]!].right ? 'right' : 'wrong'}
+              aria-label={say('Question ', 'Асуулт ') + (i + 1)}
+              onClick={() => jump(i)}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
       {questions.map((question, i) => {
         const answer = picked[i];
         const answered = answer !== null;
         return (
-          <div className="quiz" key={i}>
+          <div className="quiz" key={i} hidden={!!scope && i !== at}>
             <div className="quiz-q">
               <span style={{ color: 'var(--forge)', marginRight: 6 }}>
                 {i + 1} of {questions.length} ·
@@ -138,6 +182,13 @@ export function Checkpoint({ source }: { source: string }) {
                   {question.options[answer].right ? t('quiz.right') : t('quiz.wrong')}
                 </b>
                 <InlineMd text={question.explain} /> From {lessonLink(question.lesson)}.
+                {scope && !finished && (
+                  <p>
+                    <button className="btn small" onClick={() => jump(picked.findIndex((v) => v === null))}>
+                      {say('Next question', 'Дараагийн асуулт')} →
+                    </button>
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -163,11 +214,17 @@ export function Checkpoint({ source }: { source: string }) {
             <p>
               <b>Go back to {lessons.length > 1 ? 'these two lessons' : 'this lesson'} first:</b>{' '}
               {lessonLink(lessons[0])}
-              {lessons[1] && <> and {lessonLink(lessons[1])}</>}. Nothing is locked, so you can also carry on and
-              come back. Either way, it's easier to fix this now than three modules from now.
+              {lessons[1] && <> and {lessonLink(lessons[1])}</>}. Nothing is locked, so you can also carry on and come
+              back. Either way, it's easier to fix this now than three modules from now.
             </p>
           )}
-          <button className="btn small" onClick={() => setPicked(questions.map(() => null))}>
+          <button
+            className="btn small"
+            onClick={() => {
+              setPicked(questions.map(() => null));
+              jump(0);
+            }}
+          >
             Try it again
           </button>
         </div>

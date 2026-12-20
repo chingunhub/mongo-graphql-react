@@ -5,7 +5,7 @@ import { httpGraphQL } from '@forge/kit';
 import * as indexModule from '../server/index';
 
 const DB = `sandbox_boot_${Date.now().toString(36)}`;
-const MONGO = `mongodb://127.0.0.1:27017/${DB}`;
+const MONGO = (process.env.FORGE_MONGO ?? 'mongodb://127.0.0.1:27017') + '/' + DB;
 let running: { url: string; stop: () => Promise<void> } | null = null;
 
 function freePort(): Promise<number> {

@@ -44,6 +44,10 @@ In a subgraph you declare the key with `@key`, and write a `__resolveReference` 
 > [!WARNING] A key is a claim, not a permission
 > `_entities` is a query field, so **anyone who can reach the subgraph can call it**, with any representation they like. A representation saying `library: "south"` is just a string from a caller. It does not make that caller South.
 
+```viz catalogue-lab
+{}
+```
+
 ## Watch both doors
 
 So a subgraph has two entry points to the same data. The ordinary query is the door everybody thinks about. `_entities` is the side door. In this Catalogue, both libraries reuse ISBN 42, so a sloppy identity check shows up immediately:

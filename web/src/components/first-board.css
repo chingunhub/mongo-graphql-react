@@ -1,0 +1,27 @@
+.first-board { display:grid; gap:10px; border-bottom:1px solid var(--line); padding:10px; container:board / inline-size; font:520 13px var(--font); }
+.board-choices,.board-in,.board-groups>div>span,.board-msg,.card-rank span { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.board-choices strong { margin-right:auto; }
+.board-choices button,.board-in button { background:var(--bg-elev); border:1px solid var(--line); color:var(--text-dim); border-radius:7px; cursor:pointer; font-size:12px; padding:5px 9px; }
+.board-choices button[aria-pressed=true],.board-in button[aria-pressed=true] { background:var(--action); color:var(--on-action); }
+.board-choices button:disabled { opacity:.65; cursor:default; }
+.board-in { font-size:12px; color:var(--text-faint); }
+.board-in button,.card-rank b { font:600 11px var(--mono); border-radius:50%; width:24px; height:24px; display:inline-grid; place-items:center; padding:0; background:var(--soft); }
+.board-groups { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.board-groups>div { background:var(--bg-sunk); padding:6px; border:1px solid transparent; border-radius:10px; min-width:0; }
+.board-groups>div.off { border-color:var(--bad); }
+.board-groups>div>span { justify-content:space-between; color:var(--text-dim); font:660 10.5px var(--mono); min-height:20px; padding:0 2px; }
+.board-groups em { display:block; padding:6px; color:var(--text-faint); font:550 11px var(--mono); text-align:center; }
+.card-rank { display:grid; gap:2px; margin-top:5px; background:var(--bg-elev); border:1px solid var(--line); box-shadow:var(--shadow); border-radius:7px; text-align:left; padding:5px 7px; width:100%; cursor:pointer; overflow-wrap:anywhere; color:var(--text); font:610 12px/1.25 var(--font); }
+.card-rank b { width:19px; height:19px; font-size:10px; }
+.card-rank small { font:680 9.5px var(--mono); color:var(--react); }
+.card-rank.URGENT small { color:var(--bad); }
+.card-rank.HIGH small { color:var(--forge); }
+.card-rank.MEDIUM small { color:var(--mongo); }
+.card-rank[aria-pressed=true],.first-board button:hover:not(:disabled) { border-color:var(--action); box-shadow:0 0 0 1px var(--action); }
+.board-msg { color:var(--ink); font-size:12px; line-height:1.5; }
+@container board (max-width:520px) {
+  .board-groups { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .board-choices { gap:4px; }
+  .board-choices button { font-size:11px; padding:5px; }
+  .card-rank { font-size:11px; }
+}

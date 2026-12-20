@@ -1,18 +1,18 @@
 ---
-title: Welcome — the map before the territory
+title: What happens when you open a board?
 minutes: 8
 ---
 
-Hey. Before we write a single schema, let's get the shape of the whole thing in your head, because everything in this course hangs off one picture.
+You open the Taskforge board twice. **Does the second visit reach MongoDB?**
 
-When a React app shows you a list of issues, a surprising amount happens: a component asks for data, a client library checks a cache, a request flies over HTTP, a server parses and validates it, a tree of little functions runs, an ODM turns those calls into database commands, and the results climb all the way back up. Junior devs usually know *one* of those layers well. Intermediate devs know where every layer starts and stops — so when something breaks, they know which file to open.
-
-That's the goal here. Step through it:
+Press **Play** with an empty cache. Then pick **Warm cache** and replay the same query. Watch which layers the second trip skips.
 
 ```viz stack-map
 ```
 
-Each part of this course zooms into one band of that picture:
+Apollo can answer the second query from memory when it has every requested field and the policy is `cache-first`. If one field is missing, follow the longer path again.
+
+Over the next modules you'll write the code for each of these layers.
 
 | Part | Layer | You'll be able to… |
 | --- | --- | --- |
@@ -72,12 +72,13 @@ Don't worry about the syntax yet. Just notice: you asked for exactly three field
 
 ## How the sandbox works
 
-Tasks open in a workbench: the brief on the left, an editor with all the task's files on the right.
+Start by reading the brief. Use **Files** to open your code. On a small screen, switch between **Brief**, **Code** and **Results**.
 
-- **Run playground** executes `playground.ts` and shows its `console.log` output. Use it freely — it's your scratchpad. Nothing is graded.
+- **Run** tries your playground. Look in **Console** for output and **Replay** for recorded database, loader and resolver steps. For browser tasks, **Preview** opens your component. You can run as often as you like.
+- **Versions** lets you pin a working idea before an experiment. You can compare files and restore a snapshot in this browser.
 - **Submit** runs hidden tests against your code and tells you which pass, with a nudge when one fails.
 - You can write **TypeScript or plain JavaScript**. Types are *stripped*, not checked — so a type mistake won't block you, but it won't save you either.
-- Code that touches MongoDB runs against a **real MongoDB**, in a fresh throwaway database for every run. You can't break anything. Go wild.
+- Code that touches MongoDB runs against a **real MongoDB**, in a fresh throwaway database for every run. Try changing the example and running it again.
 - Your code autosaves. Close the app whenever; it'll be here.
 - **Hints** go from gentle to nearly-there, one at a time. The **solution** unlocks after you pass or after three attempts.
 
@@ -87,4 +88,4 @@ Tasks open in a workbench: the brief on the left, an editor with all the task's 
 > [!NOTE]
 > Files marked **read-only** are provided helpers, like a coworker's code you depend on but don't own. Reading them is encouraged; that's a big-codebase habit too.
 
-Next up: a two-minute warm-up so you can try the workbench.
+Next, choose a pace that fits your week. Then try the workbench in the two-minute warm-up.

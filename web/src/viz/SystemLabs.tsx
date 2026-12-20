@@ -386,11 +386,15 @@ export function RetryLab() {
           </select>
         </label>
       </div>
-      <ol className="system-timeline" aria-label="Attempts">
+      <ol className="retry-schedule" aria-label="Attempts">
         {run.attempts.map((a) => (
-          <li key={a.attempt} className={a.outcome} style={{ left: (a.at / span) * 94 + '%' }}>
-            <b>{a.attempt}</b>
+          <li key={a.attempt} className={a.outcome}>
+            <b>Try {a.attempt}</b>
+            <div aria-hidden="true">
+              <i style={{ left: ((a.at - a.waited) / span) * 100 + '%', width: (a.waited / span) * 100 + '%' }} />
+            </div>
             <span>{a.at} ms</span>
+            <strong>{a.outcome === 'failed' ? 'Failed' : 'Sent'}</strong>
           </li>
         ))}
       </ol>

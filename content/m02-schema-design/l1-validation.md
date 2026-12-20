@@ -98,6 +98,10 @@ try {
 > [!NOTE]
 > Older code and tutorials use `doc.validateSync()`. It still works but is **deprecated in Mongoose 9** (and skips async validators). Prefer `await doc.validate()`. Noticing deprecated APIs is a big-codebase skill: you'll often inherit code written against an older major version.
 
+```viz document-lab
+{}
+```
+
 ## Reading a ValidationError
 
 This is the part people skip, and then they write `catch (e) { res.send(e.message) }` and users see ``Book validation failed: title: Every book needs a title, rating: Path `rating` (9) is more than maximum allowed value (5).`` in a toast. Let's look inside instead.

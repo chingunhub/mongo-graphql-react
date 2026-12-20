@@ -40,6 +40,12 @@ These three get lumped together as "observability". They answer different questi
 
 Here's a gotcha that has taken down real monitoring systems. Metrics are stored per unique combination of labels, so a request ID as a metric label makes one new time series per request. That's called **high cardinality**, and it gets expensive fast. IDs go in logs and traces. Metrics get small fixed sets, like `outcome: ok|error`.
 
+Three customers report the same thing. Their ticket was created, but the inbox shows no activity. In the sample traces below, select a span to inspect it. Try to recover each request with one receipt, no pending work and one visible activity.
+
+```viz trace-desk
+{}
+```
+
 ## Measure at the boundary
 
 Most of what you want can be captured by one small wrapper around each step. Look at what it records, and what it does with the error:

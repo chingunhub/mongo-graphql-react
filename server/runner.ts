@@ -30,6 +30,7 @@ export interface CompileError {
   lineText?: string;
 }
 export interface RunOutput {
+  trace?: import('../shared/trace.js').RunTrace;
   mode: 'run' | 'test';
   ok: boolean;
   logs: LogLine[];
@@ -41,6 +42,7 @@ export interface RunOutput {
 }
 
 export interface RunRequest {
+  playgroundKey?: string;
   mode: 'run' | 'test';
   files: Files;
   tests?: Files;
@@ -155,6 +157,11 @@ export async function runJob(req: RunRequest): Promise<RunOutput> {
     const dbName = `${SANDBOX_PREFIX}${id}`;
     const job = {
       mode: req.mode,
+      // Only explicit public playgrounds get observers. Hidden tests and mentor checks do not.
+      trace: req.mode === 'run' && !!req.playgroundKey,
+      example: req.mode !== 'run' ? undefined : req.playgroundKey === 'm09/b1-wrong-bylines' ? 'newsroom'
+        : req.playgroundKey === 'm00/d1-warmup' ? 'board' : undefined,
+      sources: req.mode === 'run' ? Object.keys(req.files) : [],
       bundle,
       runDir,
       env: req.env,
@@ -169,7 +176,8 @@ export async function runJob(req: RunRequest): Promise<RunOutput> {
         windowsHide: true,
         execArgv: ['--enable-source-maps', '--max-old-space-size=512', '--no-warnings'],
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-        env: { ...process.env, NODE_ENV: 'test', FORCE_COLOR: '0' },
+        // Exercising the boot sequence requires an isolated URI without auto-connecting.
+        env: { ...process.env, NODE_ENV: 'test', FORCE_COLOR: '0', FORGE_SANDBOX_URI: `${MONGO_BASE}/${dbName}` },
       });
       const extra: LogLine[] = [];
       child.stdout?.on('data', (d) => extra.push({ level: 'log', text: String(d).trimEnd() }));

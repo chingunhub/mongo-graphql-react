@@ -10,7 +10,7 @@ import type { Item } from '../content.js';
 import { peekItem } from '../progress.js';
 import { addDelta, cleanSpeech, finalTurns, type SpokenTurn } from '../../shared/transcript.js';
 import { onActivity, type Activity } from './activity.js';
-import { itemContext, progressNote } from './context.js';
+import { itemContext, progressNote, viewNote } from './context.js';
 import { MENTOR_INSTRUCTIONS, REACT_INSTRUCTIONS, VOICE_BACKEND_NOTE, VOICE_INSTRUCTIONS } from './prompt.js';
 import { costOf, openaiProvider } from './providers/openai.js';
 import { mentorError, scrub, type Connection, type MentorError, type VoiceLink } from './providers/types.js';
@@ -1083,7 +1083,7 @@ export function mountVoice(app: Express, host: VoiceHost) {
     res.json(view(c));
   });
 
-  /** What only the browser knows: the lesson section in view, and what the learner types. */
+  /** What only the browser knows: the learner's view and what they type. */
   app.post('/api/mentor/voice/event', (req, res) => {
     const c = calls.get(String(req.body?.id ?? ''));
     if (!c || c.ended) return fail(res, 404, mentorError('noCall', 'No such call.'));
@@ -1092,6 +1092,16 @@ export function mountVoice(app: Express, host: VoiceHost) {
       // While the cost question is up the call isn't listening, so nothing would be said back.
       if (text && !c.asking) typedMessage(c, text);
       return void res.json({ ok: !!text && !c.asking });
+    }
+    if (req.body?.type === 'view') {
+      if (req.body.itemKey !== c.item.key) return void res.json({ ok: false });
+      const here = viewNote(c.item, req.body.view, c.files);
+      if (here && here !== c.section) {
+        c.section = here;
+        c.lastActive = Date.now();
+        note(c, 'view', here);
+      }
+      return void res.json({ ok: !!here });
     }
     const heading = typeof req.body?.heading === 'string' ? req.body.heading.trim().slice(0, 200) : '';
     if (req.body?.type === 'section' && heading && heading !== c.section && c.item.kind === 'lesson') {

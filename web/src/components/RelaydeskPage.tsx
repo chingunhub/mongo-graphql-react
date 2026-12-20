@@ -1,6 +1,7 @@
+import { ProjectHeader, type ProjectTab } from './ProjectHeader';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type RelaydeskService } from '../api';
-import { useCurriculum } from '../App';
+import { useCurriculum } from '../curriculum';
 import { onLinkClick } from '../router';
 import { RelaydeskMap } from './RelaydeskMap';
 import { RelaydeskFiles } from './RelaydeskFiles';
@@ -15,7 +16,7 @@ export function RelaydeskPage() {
   const complete = steps.length > 0 && passed === steps.length;
   const bootIndex = steps.findIndex((s) => s.key === RELAYDESK_BOOT);
   const ready = bootIndex >= 0 && steps.slice(0, bootIndex + 1).every((s) => s.status === 'passed');
-  const [tab, setTab] = useState<'map' | 'files' | 'path' | 'run'>('map');
+  const [tab, setTab] = useState<ProjectTab>('map');
   const rootRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     rootRef.current?.closest('main')?.scrollTo({ top: 0 });
@@ -82,57 +83,7 @@ export function RelaydeskPage() {
   }
   return (
     <div ref={rootRef} className="home relaydesk-page">
-      <nav className="project-switch" aria-label="Project chapters">
-        <a href="/taskforge" onClick={onLinkClick}>
-          Taskforge · foundations
-        </a>
-        <a href="/relaydesk" aria-current="page" onClick={onLinkClick}>
-          Relaydesk · connected systems
-        </a>
-      </nav>
-      {tab === 'map' ? (
-        <section className="hero">
-          <span className="relaydesk-eyebrow">YOUR SECOND PROJECT · MODULES 14–23</span>
-          <h1>
-            Build systems you can <span style={{ color: 'var(--forge)' }}>explain under failure.</span>
-          </h1>
-          <p>
-            A support platform you build across data, APIs, background work and React. Follow the
-            architecture, inspect every file, then replace the supplied adapters and inbox with your own code.
-          </p>
-          <p className="section-sub">
-            Mongoose · Apollo Federation · tRPC + Zod · BullMQ + Memurai / Redis · React + Apollo · React Hook
-            Form · Nx + pnpm · GraphQL Code Generator
-          </p>
-        </section>
-      ) : (
-        <header className="relay-project-heading">
-          <h1>Relaydesk</h1>
-          <p>Your connected-system workspace</p>
-        </header>
-      )}
-      <nav className="relay-tabs" aria-label="Relaydesk views">
-        {(
-          [
-            ['map', 'Architecture map'],
-            ['files', 'Project files'],
-            ['path', 'Build path'],
-            ['run', 'Run'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            className={tab === id ? 'active' : ''}
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-        <span>
-          {passed}/{steps.length} built
-        </span>
-      </nav>
+      <ProjectHeader second tab={tab} setTab={setTab} built={passed} total={steps.length} />
       {tab === 'map' && <RelaydeskMap openFile={openFile} />}
       {tab === 'files' && (
         <RelaydeskFiles
@@ -148,8 +99,8 @@ export function RelaydeskPage() {
         <>
           <h2 className="section-title">Construction → integration → ownership</h2>
           <p className="section-sub">
-            The first nine checkpoints reach a runnable system. Four more transfer its transport and frontend
-            behavior into your hands. Drills and bug hunts prepare each step.
+            The first nine checkpoints reach a runnable system. Four more transfer its transport and frontend behavior
+            into your hands. Drills and bug hunts prepare each step.
           </p>
           {[
             {
@@ -165,15 +116,8 @@ export function RelaydeskPage() {
               <h3>{group.title}</h3>
               <div className="relaydesk-steps">
                 {group.steps.map((step) => (
-                  <a
-                    className="card relaydesk-step"
-                    key={step.key}
-                    href={'/learn/' + step.key}
-                    onClick={onLinkClick}
-                  >
-                    <span>
-                      {step.status === 'passed' ? '✓' : String(steps.indexOf(step) + 1).padStart(2, '0')}
-                    </span>
+                  <a className="card relaydesk-step" key={step.key} href={'/learn/' + step.key} onClick={onLinkClick}>
+                    <span>{step.status === 'passed' ? '✓' : String(steps.indexOf(step) + 1).padStart(2, '0')}</span>
                     <div>
                       <strong>{step.title.replace('Relaydesk: ', '')}</strong>
                       <p>{step.summary}</p>
@@ -188,17 +132,11 @@ export function RelaydeskPage() {
           ))}
           <section className="card relay-ownership">
             <h3>When can you call this yours?</h3>
-            <p>
-              Checkpoint tests show that specified behaviors work. Independent ownership needs more evidence:
-            </p>
+            <p>Checkpoint tests show that specified behaviors work. Independent ownership needs more evidence:</p>
             <ol>
-              <li>
-                Trace a UI action to its persisted effect and explain each boundary without reference code.
-              </li>
+              <li>Trace a UI action to its persisted effect and explain each boundary without reference code.</li>
               <li>Reproduce an unfamiliar failure, isolate its cause, and add a regression test.</li>
-              <li>
-                Build an independent feature through the GraphQL contract, generated types and React view.
-              </li>
+              <li>Build an independent feature through the GraphQL contract, generated types and React view.</li>
               <li>Explain the tradeoffs and limitations of your change in a reviewable change note.</li>
             </ol>
             <p>
@@ -215,8 +153,8 @@ export function RelaydeskPage() {
         <>
           <h2 className="section-title">Run the system</h2>
           <p className="section-sub">
-            The reference demo and your project have separate databases. Both use synthetic local accounts.
-            Reference activity does not mark lessons or checkpoints complete.
+            The reference demo and your project have separate databases. Both use synthetic local accounts. Reference
+            activity does not mark lessons or checkpoints complete.
           </p>
           <label className="relaydesk-transport">
             <input
@@ -229,8 +167,8 @@ export function RelaydeskPage() {
           </label>
           {redis && (
             <p className="section-sub">
-              Start the isolated queue service with <code>npm run queue:lab</code> in this project. Delivery
-              waits for the worker's result. With this option off, the same consumer runs directly.
+              Start the isolated queue service with <code>npm run queue:lab</code> in this project. Delivery waits for
+              the worker's result. With this option off, the same consumer runs directly.
             </p>
           )}
           <div className="relaydesk-launch-grid">
@@ -308,9 +246,7 @@ export function RelaydeskPage() {
       )}
       {exported && (
         <div className="card relaydesk-export" role="status">
-          <strong>
-            {exported.mode === 'mine' ? 'Your saved workspace exported' : 'Reference source exported'}
-          </strong>
+          <strong>{exported.mode === 'mine' ? 'Your saved workspace exported' : 'Reference source exported'}</strong>
           <p>
             {exported.complete
               ? 'Ready for a fresh install and checks.'
@@ -327,15 +263,14 @@ export function RelaydeskPage() {
       <details className="card relaydesk-notes">
         <summary>How this connects to real systems, and what comes next</summary>
         <p>
-          The boundaries and technology choices follow a real open-source system, linked below. Relaydesk
-          practices React, Apollo Client, React Hook Form and Zod alongside its backend. The lab uses newer
-          major versions of React, Apollo and Zod than that snapshot; inspect the version notes before
-          transferring API syntax.
+          The boundaries and technology choices follow a real open-source system, linked below. Relaydesk practices
+          React, Apollo Client, React Hook Form and Zod alongside its backend. The lab uses newer major versions of
+          React, Apollo and Zod than that snapshot; inspect the version notes before transferring API syntax.
         </p>
         <p>
-          Next depth: an independent vertical feature and incident report, React Router, shared UI and state
-          ownership, large tables, remote frontend deployment, migrations and independent-process recovery.
-          These are future extensions, not hidden completed modules.
+          Next depth: an independent vertical feature and incident report, React Router, shared UI and state ownership,
+          large tables, remote frontend deployment, migrations and independent-process recovery. These are future
+          extensions, not hidden completed modules.
         </p>
         <p>
           <a

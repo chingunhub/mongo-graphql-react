@@ -16,6 +16,7 @@ const runDirPattern = new RegExp(
 
 const logs = [];
 const MAX_LOGS = 400;
+let observer;
 let currentTest = null;
 
 // ---------- console capture ----------
@@ -35,6 +36,7 @@ function record(level, args) {
     .map((a) => (typeof a === 'string' ? a : inspect(a, { depth: 5, colors: false, breakLength: 100 })))
     .join(' ');
   logs.push({ level, text: cleanText(text), test: currentTest ?? undefined });
+  try { observer?.log(level, logs.length, args); } catch { /* logging is still usable */ }
 }
 
 function escapeRegExp(s) {
@@ -62,7 +64,7 @@ function userStack(err) {
   const lines = String(err.stack)
     .split('\n')
     .filter((l) => /^\s*at /.test(l))
-    .filter((l) => !/node_modules|node:internal|harness\.mjs|kit\.mjs/.test(l))
+    .filter((l) => !/node_modules|node:internal|harness\.mjs|trace\.mjs|kit\.mjs/.test(l))
     .map((l) => cleanText(l.trim()))
     .filter((l) => !l.includes('__tests__'))
     .slice(0, 4);
@@ -138,6 +140,7 @@ async function runTests() {
 }
 
 // ---------- environment ----------
+let playDb;
 async function setupEnv() {
   if (job.env === 'dom') {
     const { default: globalJsdom } = await import('global-jsdom');
@@ -159,6 +162,7 @@ async function setupEnv() {
     const { default: mongoose } = await import('mongoose');
     mongoose.set('strictQuery', true);
     await mongoose.connect(job.mongoUri, { serverSelectionTimeoutMS: 4000 });
+    playDb = mongoose.connection.db;
     globalThis.__FORGE_DB__ = mongoose;
   }
 }
@@ -167,7 +171,18 @@ async function teardownEnv() {
   if (job.mongoUri && globalThis.__FORGE_DB__) {
     const mongoose = globalThis.__FORGE_DB__;
     try {
-      await mongoose.connection.dropDatabase();
+      // A tenant workshop uses useDb() under the run's unique name. Only tidy up
+      // children of that exact scratch database, even if the exercise reconnected.
+      if (playDb) {
+        const parent = playDb.databaseName;
+        const names = new Set((mongoose.connection.otherDbs ?? []).map(conn => conn.name));
+        for (const name of names) {
+          if (typeof name === 'string' && name.startsWith(parent + '_') && /^[a-z0-9-]{1,20}$/.test(name.slice(parent.length + 1))) {
+            await playDb.client.db(name).dropDatabase().catch(() => {});
+          }
+        }
+        await playDb.dropDatabase();
+      }
     } catch {
       /* ignore */
     }
@@ -192,11 +207,19 @@ async function main() {
       message:
         'Could not prepare the sandbox: ' +
         formatError(err) +
-        (job.mongoUri ? '\nIs MongoDB running on 127.0.0.1:27017?' : ''),
+        (job.mongoUri ? '\nCheck that your course database is running. Reopen the launcher to restart it.' : ''),
     };
     return out;
   }
 
+  if (job.mode === 'run' && job.trace) {
+    try {
+      const { observe } = await import('./trace.mjs');
+      observer = await observe(job);
+    } catch {
+      // Instrumentation is optional. A playground must keep running without it.
+    }
+  }
   try {
     await import(pathToFileURL(job.bundle).href);
   } catch (err) {
@@ -217,6 +240,7 @@ async function main() {
 
   // let pending logs / microtasks settle a little
   await new Promise((r) => setTimeout(r, 20));
+  if (observer) out.trace = observer.trace;
   if (job.env === 'dom') {
     try {
       const rtl = await import('@testing-library/react');

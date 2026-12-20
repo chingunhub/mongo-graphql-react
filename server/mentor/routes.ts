@@ -4,7 +4,7 @@
 import type { Express, NextFunction, Request, Response } from 'express';
 import type { Item } from '../content.js';
 import { getProgress, saveProgress } from '../progress.js';
-import { itemContext, progressNote } from './context.js';
+import { itemContext, progressNote, viewNote } from './context.js';
 import { keystore } from './keystore.js';
 import { anthropicProvider } from './providers/anthropic.js';
 import { openaiProvider, openaiSummaries } from './providers/openai.js';
@@ -413,7 +413,8 @@ export function mountMentor(app: Express, deps: MentorDeps) {
     // In a project thread the learner moves along the steps. The new step's context is appended,
     // so everything before it stays cached.
     const moved = !fresh && thread.contextItem !== itemKey;
-    const note = progressNote(item);
+    const at = viewNote(item, req.body?.view, item.kind === 'lesson' || !req.body?.view ? {} : deps.taskFiles(item));
+    const note = [progressNote(item), at].filter(Boolean).join(' ');
     // What was said in voice calls since the model last heard from this thread, so typing picks up
     // where talking left off. The newest part is kept when it's long.
     const heard = thread.display.filter((m) => m.voice && !m.fed);

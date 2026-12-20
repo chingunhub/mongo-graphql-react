@@ -99,6 +99,10 @@ That split produces the most common hook bug there is. Here's what actually fire
 
 When a rule *must* hold no matter how data is written, either cover the query paths too (query middleware can read and change the update via `this.getUpdate()` / `this.setUpdate()`), or make the team rule "this model is only ever written through documents" — and enforce it in review.
 
+```viz document-lab
+{ hooks: true }
+```
+
 ### Query middleware
 
 `this` is the Query. You can inspect and modify it:

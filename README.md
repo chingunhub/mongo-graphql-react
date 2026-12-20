@@ -17,6 +17,7 @@ You need basic React for the later Taskforge modules. TypeScript isn't taught he
 | 0–13 | **Taskforge** | A project tracker built up task by task with Mongoose, GraphQL, Apollo and React |
 | 14–23 | **Relaydesk** | A support desk shared by several organizations, split into real services |
 | 24 | **Field guide** | Reading a real open-source codebase, a capstone plugin in its shape, and a seeded incident |
+| 25 | **Client portals** | Keep customer identity separate from staff identity and ship the customer side |
 
 You don't have to finish everything. The course has three stages, and stopping after any of them counts:
 
@@ -25,6 +26,14 @@ You don't have to finish everything. The course has three stages, and stopping a
 | **1. Backend** | 0–9 | The goal. A complete GraphQL backend |
 | **2. Full stack** | 10–13 | A stretch. You write real React and finish the app |
 | **3. Real systems** | 14–25 | Take the modules you need, when you need them |
+
+## Try the first ten minutes
+
+1. On Home, press **Resolve TF-12**. Follow one change from the board to MongoDB and back.
+2. Open **What happens when you open a board?** Play the request twice, once with each cache setting. Predict which layers the second trip will skip.
+3. In **Warm-up**, press **Run** before editing. The starter throws on purpose. Use the **TODO** menu to find your first edit, then run again to compare your board with the target.
+
+Use **Examples** to jump to a demonstration, or **Ctrl/Cmd + K** to find a lesson, example or personal note. **Alt + Page Up/Down** moves between sections. **Full lesson** puts them back together. The reader remembers your place.
 
 ## Get started
 
@@ -63,7 +72,15 @@ On Windows you can also add a desktop icon:
 powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
 ```
 
-Your progress is saved in the `data` folder, on your computer only.
+The local server keeps your working files and course progress in `data`. Reading position, private notes, practice case reminders, open tabs and code versions live in this browser profile. Clearing site data erases these browser extras. The server's progress export does not include them.
+
+## When you're coding
+
+- **See example** opens a related walkthrough right in the brief. You can move the brief, results or mentor into its own window. Allow pop-ups for the local app if the browser asks.
+- **Run** (Ctrl/Cmd + Enter) tries your code without grading it. The playground can record queries, validation, resolvers and DataLoader batches. In **Replay**, pick a step and follow its source link. In supported Apollo previews, inspect cache changes as you interact with the UI.
+- **Versions** keeps recent runs and pins in this browser. Compare files or run two versions with the same playground to find the first recorded difference. Restoring pins a copy of the current code first.
+- **Submit** (Ctrl/Cmd + Shift + Enter) runs the hidden checks. Start at the first failure. The reference solution opens after a pass or three attempts. **Ctrl/Cmd + S** formats supported files and saves.
+- **Find the first mistake** offers short investigations with different examples. These optional cases have their own reminders. Graded reviews have separate drafts and leave your original exercise intact.
 
 ## The AI mentor (optional)
 
@@ -86,21 +103,21 @@ With an OpenAI key, **🎙 Talk** in the mentor panel starts a voice call, like 
 - **What's sent**: your microphone audio goes straight from the browser to OpenAI during the call. The same item details as the chat go through the app, which still keeps your key to itself.
 - **Cost**: voice is $0.05 a minute, plus a little for the model that does the thinking. Calls in our tests came to about 5–10¢ a minute. The call bar shows the running cost, and at $2 the call stops listening and asks whether to keep going.
 
-## What changed in 0.3.2
+The mentor follows the section, example and playback step you're looking at, or your open file, selected line numbers and results tab. Your private notes stay in the browser. **Ask** can put a selected passage or code snippet in your draft. Review it before sending.
 
-This release fixes five reliability issues without resetting your course progress or project files:
+Drag the helmet to move the launcher. Dock the panel, float it or open it on a second display. Minimizing during a call keeps the call live, with mute and hang-up in the toolbar. To stop the call, use **End** or close the mentor panel.
 
-- Mentor replies display code as text; only course-authored content can create interactive lesson controls.
-- Editor saves stay ordered, keep unsaved drafts after a failure, and wait before navigating away. Running or submitting an older snapshot cannot overwrite newer edits.
-- Progress writes are validated and atomic, with five rolling backups and visible recovery when a valid backup is available. Unrecoverable state stops startup instead of resetting your course.
-- The mentor refreshes its lesson context when you navigate, including transitions between voice and text.
-- Spaced review uses separate exercise drafts. Its first graded submission determines recall credit, leaving your original work intact.
+## Checking a source build
+
+After `npm ci`, run `npm run typecheck`, `npm run test:platform` and `npm run verify:translations`. To exercise the built interface, run `npm run verify:studio -- --all`. This starts temporary services, uses a fresh profile and simulates voice without a microphone or API key. It checks all 62 lessons and all 75 briefs at six widths. Omit `-- --all` for the shorter learner journey. Set `FORGE_MONGOD` and `FORGE_CHROME` to the relevant executables if discovery fails.
 
 ## Good to know
 
 The sandbox runs your code as a normal program with your own permissions. That's fine for your own code on your own computer, and it's why the course isn't hosted. Don't paste in code you don't trust.
 
 ## Credits
+
+The interface uses locally bundled DM Sans, Space Grotesk, JetBrains Mono and Lucide icons. The production build includes third-party notices in `dist/web/third-party.md`.
 
 Modules 24 and 25, and the parts of modules 15, 18, 19 and 21 that compare Relaydesk with real code, study the open-source [erxes](https://github.com/erxes/erxes) project. Thanks to its maintainers for building in the open.
 

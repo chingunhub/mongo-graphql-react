@@ -11,14 +11,19 @@ Every request to Relaydesk comes through one small function. The supplied `runti
 
 ```viz-pipeline
 {
-  title: 'Strings in, trusted context out',
+  title: 'Headers in, trusted context out',
   color: 'gql',
-  input: { label: 'Headers', docs: 'authorization, x-tenant, x-request-id', note: 'All untrusted. Any could be missing or the wrong shape.' },
+  input: { label: 'Headers', docs: [{ authorization: 'Bearer demo', 'x-relay-tenant': 'north' }],
+    note: 'The playground sends two headers. It omits the request ID. No header proves who the caller is.' },
   stages: [
-    { label: 'Credential', code: 'Bearer <token>', note: 'Unknown means UNAUTHORIZED. Nothing else is looked at first.' },
-    { label: 'Tenant', code: 'a non-empty string', note: 'A shape check. It proves nothing about membership.' },
-    { label: 'Request ID', code: 'reuse, generate or reject', note: 'Strict, as it will be logged.' },
-    { label: 'buildContext', code: 'your existing policy', note: 'Membership gets decided here, in one place.' },
+    { label: 'Credential', code: 'Bearer <token>', docs: [{ id: 'ada', memberships: { north: 'agent' } }],
+      note: 'Look up the principal first. A missing or unknown credential is UNAUTHORIZED, even if other headers are also broken.' },
+    { label: 'Tenant', code: 'x-relay-tenant', docs: [{ actorId: 'ada', requestedTenant: 'north' }],
+      note: 'The requested tenant is a nonempty string. The authorization decision is still ahead.' },
+    { label: 'Request ID', code: 'reuse, generate or reject', docs: [{ generated: 'request-1', valid: true }],
+      note: 'Only an absent header calls the generator. Validate generated and supplied IDs alike.' },
+    { label: 'Policy', code: 'buildContext', docs: [{ tenant: 'north', actorId: 'ada', role: 'agent', requestId: 'request-1', credential: 'Bearer demo' }],
+      note: 'The existing policy confirms membership and chooses a role. Try the same credential with another tenant in your playground.' },
   ],
 }
 ```
@@ -33,11 +38,11 @@ Accept exactly a **string** `authorization` value starting with `Bearer `, follo
 
 ### 2. Tenant
 
-The selected tenant must be a non-empty string. Arrays and missing values throw `BAD_REQUEST`.
+The `x-relay-tenant` header must be a non-empty string. Arrays and missing values throw `BAD_REQUEST`.
 
 ### 3. Request ID
 
-It must be a string matching `^[A-Za-z0-9._:-]{1,128}$`. Call `newRequestId()` only when the header is absent, and validate that value too. A malformed one, supplied or generated, is rejected.
+The `x-request-id` header must be a string matching `^[A-Za-z0-9._:-]{1,128}$`. Call `newRequestId()` only when the header is absent, and validate that value too. A malformed one, supplied or generated, is rejected.
 
 ### 4. Policy
 

@@ -39,10 +39,16 @@ A cursor says *where you were* in terms of the **sort key**, not a position. "Gi
 }
 ```
 
-New items at the top don't move "older than C" at all — page 2 is stable. And with an index on the sort keys, the database jumps straight to the cursor's position: page 500 costs the same as page 1.
+New rows at the top leave the last key on page one unchanged. A matching index lets the database seek past that key without counting all the earlier rows.
 
 > [!IMPORTANT] Cursors must include the tiebreaker
 > If the cursor only encodes `createdAt`, every item sharing that timestamp is either skipped or repeated (bulk imports create hundreds of identical timestamps). Encode **every** sort key, including the unique tiebreaker — the same rule as stable sorting in Module 3, for the same reason.
+
+TF-7 and TF-6 share a timestamp. Which one should lead page two? In this model the times are exact to the minute and the IDs are numbers.
+
+```viz cursor-lab
+{}
+```
 
 ### Opaque cursors
 

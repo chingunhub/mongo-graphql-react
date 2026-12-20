@@ -1,5 +1,7 @@
 import { Stepper, useStepper, VizFrame, layerColor } from './Stepper';
 import { InlineMd } from './InlineMd';
+import { useId, useMemo } from 'react';
+import { flowLayout } from './flowLayout';
 
 export interface FlowSpec {
   title?: string;
@@ -11,102 +13,126 @@ export interface FlowSpec {
   steps?: { focus: string[]; caption: string }[];
 }
 
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-function clip(from: Box, to: Box) {
-  const cx = from.x + from.w / 2;
-  const cy = from.y + from.h / 2;
-  const tx = to.x + to.w / 2;
-  const ty = to.y + to.h / 2;
-  const dx = tx - cx;
-  const dy = ty - cy;
-  const sx = dx === 0 ? Infinity : from.w / 2 / Math.abs(dx);
-  const sy = dy === 0 ? Infinity : from.h / 2 / Math.abs(dy);
-  const t = Math.min(sx, sy);
-  return { x: cx + dx * t, y: cy + dy * t };
-}
-
 export function Flow({ spec }: { spec: FlowSpec }) {
+  const marker = 'flow-' + useId();
   const steps = spec.steps ?? [];
   const s = useStepper(Math.max(1, steps.length));
-  const colW = spec.colWidth ?? 190;
-  const rowH = spec.rowHeight ?? 92;
-  const boxes: Record<string, Box> = {};
-  let W = 0;
-  let H = 0;
-  for (const n of spec.nodes) {
-    const w = n.w ?? 156;
-    const h = n.sub ? 56 : 44;
-    const x = n.col * colW + (colW - w) / 2;
-    const y = n.row * rowH + (rowH - h) / 2;
-    boxes[n.id] = { x, y, w, h };
-    W = Math.max(W, x + w + (colW - w) / 2);
-    H = Math.max(H, y + h + (rowH - h) / 2);
-  }
+  const { W, H, labels, boxes, edges } = useMemo(() => flowLayout(spec), [spec]);
   const focus = steps.length ? new Set(steps[s.step]?.focus ?? []) : null;
-  const dim = (key: string) => (focus && !focus.has(key) ? 0.22 : 1);
+  const dim = (key: string) => (focus && !focus.has(key) ? 0.76 : 1);
 
   return (
     <VizFrame title={spec.title} s={steps.length ? s : undefined}>
-      <svg viewBox={`-4 -4 ${W + 8} ${H + 8}`} style={{ maxHeight: 520 }}>
+      <div className="exchange-small">
+        {spec.nodes.map((node, i) => {
+          const find = steps.findIndex((st) => st.focus.includes(node.id));
+          const connections = spec.edges.filter((e) => e.from === node.id);
+          return (
+            <button
+              key={node.id}
+              type="button"
+              disabled={find < 0}
+              aria-current={focus?.has(node.id) ? 'step' : undefined}
+              onClick={() => s.set(find)}
+            >
+              <small>{i + 1}</small>
+              <span>
+                {node.label}
+                {node.sub && <code>{node.sub}</code>}
+                {connections.map((e, index) => (
+                  <code key={index}>
+                    → {spec.nodes.find((n) => n.id === e.to)?.label} {e.label}
+                  </code>
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <svg
+        className="flow-chart"
+        viewBox={`-4 -4 ${W + 8} ${H + 8}`}
+        style={{ maxHeight: 520 }}
+        role="group"
+        aria-label={spec.title ?? 'Flow'}
+      >
         <defs>
-          <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <marker id={marker} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
             <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" />
           </marker>
         </defs>
         {spec.edges.map((e, i) => {
-          const a = boxes[e.from];
-          const b = boxes[e.to];
-          if (!a || !b) return null;
-          const p1 = clip(a, b);
-          const p2 = clip(b, a);
+          const edge = edges[i];
           const key = `${e.from}>${e.to}`;
           const hot = focus?.has(key);
           const stroke = hot ? 'var(--forge)' : layerColor(e.color ?? 'neutral');
-          const mx = (p1.x + p2.x) / 2;
-          const my = (p1.y + p2.y) / 2;
+          const { mx, my } = edge;
           return (
             <g key={i} opacity={dim(key)} style={{ transition: 'opacity .3s' }}>
-              <line
-                x1={p1.x}
-                y1={p1.y}
-                x2={p2.x}
-                y2={p2.y}
+              <path
+                d={edge.d}
+                fill="none"
                 stroke={stroke}
                 strokeWidth={hot ? 2.4 : 1.5}
                 strokeDasharray={e.dashed ? '6 4' : undefined}
-                markerEnd="url(#flow-arrow)"
+                markerEnd={'url(#' + marker + ')'}
               />
               {e.label && (
                 <g>
                   <rect
-                    x={mx - e.label.length * 3.4 - 6}
-                    y={my - 10}
-                    width={e.label.length * 6.8 + 12}
-                    height={19}
+                    x={mx - edge.w / 2}
+                    y={my - edge.h / 2}
+                    width={edge.w}
+                    height={edge.h}
                     rx={5}
                     fill="var(--bg-elev)"
                     stroke="var(--line)"
                   />
-                  <text x={mx} y={my + 4} textAnchor="middle" fontSize="11" fill="var(--text-dim)" className="mono">
-                    {e.label}
-                  </text>
+                  {edge.words.map((word, j) => (
+                    <text
+                      key={j}
+                      x={mx}
+                      y={my + 4 + 13 * (j - (edge.words.length - 1) / 2)}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fill="var(--text-dim)"
+                      className="mono"
+                    >
+                      {word}
+                    </text>
+                  ))}
                 </g>
               )}
             </g>
           );
         })}
-        {spec.nodes.map((n) => {
+        {spec.nodes.map((n, i) => {
           const b = boxes[n.id];
+          const { title, sub } = labels[i];
+          const start = b.y + (b.h - title.length * 16 - sub.length * 14 - (sub.length ? 4 : 0)) / 2;
           const color = layerColor(n.color);
           const hot = focus?.has(n.id);
+          const target = steps.findIndex((step) => step.focus.includes(n.id));
           return (
-            <g key={n.id} opacity={dim(n.id)} style={{ transition: 'opacity .3s' }}>
+            <g
+              key={n.id}
+              opacity={dim(n.id)}
+              style={{ transition: 'opacity .3s' }}
+              {...(target < 0
+                ? {}
+                : {
+                    role: 'button',
+                    tabIndex: 0,
+                    'aria-label': n.label,
+                    onClick: () => s.set(target),
+                    onKeyDown: (event: React.KeyboardEvent) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        s.set(target);
+                      }
+                    },
+                  })}
+            >
               <rect
                 x={b.x}
                 y={b.y}
@@ -117,21 +143,32 @@ export function Flow({ spec }: { spec: FlowSpec }) {
                 stroke={hot ? 'var(--forge)' : color}
                 strokeWidth={hot ? 2.2 : 1.2}
               />
-              <text
-                x={b.x + b.w / 2}
-                y={b.y + (n.sub ? 23 : b.h / 2 + 4.5)}
-                textAnchor="middle"
-                fontSize="13"
-                fontWeight="600"
-                fill="var(--text)"
-              >
-                {n.label}
-              </text>
-              {n.sub && (
-                <text x={b.x + b.w / 2} y={b.y + 41} textAnchor="middle" fontSize="11" fill="var(--text-dim)" className="mono">
-                  {n.sub}
+              {title.map((line, j) => (
+                <text
+                  key={'t' + j}
+                  x={b.x + b.w / 2}
+                  y={start + 13 + j * 16}
+                  textAnchor="middle"
+                  fontSize="13"
+                  fontWeight="600"
+                  fill="var(--text)"
+                >
+                  {line}
                 </text>
-              )}
+              ))}
+              {sub.map((line, j) => (
+                <text
+                  key={'s' + j}
+                  x={b.x + b.w / 2}
+                  y={start + title.length * 16 + 15 + j * 14}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fill="var(--text-dim)"
+                  className="mono"
+                >
+                  {line}
+                </text>
+              ))}
             </g>
           );
         })}

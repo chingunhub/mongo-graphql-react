@@ -1,3 +1,6 @@
+import { useState, type CSSProperties } from 'react';
+import { GitCompareArrows } from 'lucide-react';
+import { say } from '../components/Workbench';
 import { Stepper, useStepper, VizFrame, layerColor } from './Stepper';
 import { InlineMd } from './InlineMd';
 
@@ -13,67 +16,99 @@ function compact(v: unknown): string {
   if (typeof v === 'string') return v.startsWith('$$') ? v.slice(2) : JSON.stringify(v);
   if (typeof v !== 'object') return String(v);
   if (Array.isArray(v)) return '[' + v.map(compact).join(', ') + ']';
-  return '{ ' + Object.entries(v as object).map(([k, x]) => `${k}: ${compact(x)}`).join(', ') + ' }';
+  return (
+    '{ ' +
+    Object.entries(v as object)
+      .map(([k, x]) => `${k}: ${compact(x)}`)
+      .join(', ') +
+    ' }'
+  );
 }
 
 export function Pipeline({ spec }: { spec: PipelineSpec }) {
   const s = useStepper(spec.stages.length + 1);
   const color = layerColor(spec.color ?? 'mongo');
-  const current = s.step === 0 ? spec.input : spec.stages[s.step - 1];
-  const note = s.step === 0 ? spec.input.note : spec.stages[s.step - 1].note;
-  return (
-    <VizFrame title={spec.title} s={s}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-        {[{ label: spec.input.label ?? 'collection', code: undefined }, ...spec.stages].map((st, i) => {
-          const active = i === s.step;
-          const past = i < s.step;
+  const [compare, show] = useState(false);
+  const [marked, mark] = useState<string | null>(null);
+  const snapshots = [{ ...spec.input, code: undefined }, ...spec.stages];
+  const current = snapshots[s.step];
+  const pair = compare && s.step > 0;
+  if (!snapshots.every((frame) => Array.isArray(frame.docs)))
+    return (
+      <div className="viz-error" role="alert">
+        Missing example rows for {spec.title}.
+      </div>
+    );
+  const renderRows = (index: number) => {
+    const stage = snapshots[index];
+    const opposite = snapshots[index === s.step ? index - 1 : index + 1];
+    return (
+      <section className="stage-rows">
+        <div>
+          <strong>{stage.label ?? say('Input', 'Оролт')}</strong>
+          <span>
+            {stage.docs.length} {say(stage.docs.length === 1 ? 'row' : 'rows', 'мөр')}
+          </span>
+        </div>
+        {stage.docs.map((value, i) => {
+          const code = compact(value);
+          const other = pair && opposite.docs.some((d) => compact(d) === code);
           return (
-            <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              {i > 0 && <span style={{ color: past || active ? color : 'var(--text-faint)' }}>→</span>}
-              <button
-                onClick={() => s.set(i)}
-                style={{
-                  border: `1px solid ${active ? color : 'var(--line)'}`,
-                  background: active ? `color-mix(in srgb, ${color} 16%, transparent)` : 'var(--bg)',
-                  borderRadius: 8,
-                  padding: '5px 10px',
-                  fontFamily: 'var(--mono)',
-                  fontSize: 12.5,
-                  opacity: i > s.step ? 0.5 : 1,
-                  textAlign: 'left',
-                }}
-              >
-                <div style={{ fontWeight: 600 }}>{st.label}</div>
-                {st.code && <div style={{ color: 'var(--text-dim)', fontSize: 11.5 }}>{st.code}</div>}
-              </button>
-            </span>
+            <button
+              type="button"
+              key={i}
+              disabled={!pair}
+              aria-pressed={pair ? marked === code : undefined}
+              data-same={!!other}
+              onClick={() => mark(marked === code ? null : code)}
+            >
+              <small>{i + 1}</small>
+              <code>{code}</code>
+            </button>
           );
         })}
-      </div>
-      <div style={{ fontSize: 12, color: 'var(--text-faint)', marginBottom: 6 }}>
-        {current.docs.length} document{current.docs.length === 1 ? '' : 's'} {s.step === 0 ? 'going in' : 'coming out'}
-      </div>
-      <div style={{ display: 'grid', gap: 6 }}>
-        {current.docs.map((d, i) => (
-          <div
-            key={s.step + '-' + i}
-            style={{
-              fontFamily: 'var(--mono)',
-              fontSize: 12.5,
-              padding: '6px 10px',
-              borderRadius: 7,
-              border: `1px solid color-mix(in srgb, ${color} 30%, var(--line))`,
-              background: `color-mix(in srgb, ${color} 6%, var(--bg))`,
-              animation: 'fadein .3s',
-              overflowX: 'auto',
-              whiteSpace: 'nowrap',
+        {stage.docs.length === 0 && <code>[]</code>}
+      </section>
+    );
+  };
+  return (
+    <VizFrame title={spec.title} s={s}>
+      <div className="data-pipeline" style={{ '--pipe': color } as CSSProperties}>
+        <div className="pipeline-bar">
+          {snapshots.map((stage, i) => (
+            <button type="button" aria-current={s.step === i ? 'step' : undefined} onClick={() => s.set(i)} key={i}>
+              {stage.label ?? say('Input', 'Оролт')} <small>{stage.docs.length}</small>
+            </button>
+          ))}
+          <button
+            className="pipe-compare"
+            aria-pressed={pair}
+            type="button"
+            onClick={() => {
+              if (!s.step) s.set(1);
+              show(!pair);
+              mark(null);
             }}
           >
-            {compact(d)}
-          </div>
-        ))}
+            <GitCompareArrows size={14} />
+            {say('Compare', 'Харьцуулах')}
+          </button>
+        </div>
+        {current.code && <code className="pipeline-code">{current.code}</code>}
+        <div className={'stage-pair' + (pair ? ' compare-stages' : '')} key={s.step}>
+          {pair && renderRows(s.step - 1)}
+          {renderRows(s.step)}
+        </div>
+        {pair && (
+          <p>
+            {say(
+              'Select a row to highlight exact matches in both steps.',
+              'Мөр сонгоход хоёр алхамд яг ижил мөрүүд тодорно.',
+            )}
+          </p>
+        )}
       </div>
-      <Stepper s={s} caption={note ? <InlineMd text={note} /> : null} />
+      <Stepper s={s} caption={current.note ? <InlineMd text={current.note} /> : null} />
     </VizFrame>
   );
 }

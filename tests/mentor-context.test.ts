@@ -20,23 +20,28 @@ test('overlapping Live transcripts keep each speaker together without merging la
   addDelta(turns, 'user', ' sentence.', 7000, 7400);
   addDelta(turns, 'assistant', ' a grid.', 7400, 8400);
   addDelta(turns, 'user', 'Next?', 8600, 9000);
-  assert.deepEqual(finalTurns(turns).map((t) => t.text), [
-    'What is this lesson about? Please answer in just one short sentence.',
-    'It covers reading a grid.',
-    'Next?',
-  ]);
+  assert.deepEqual(
+    finalTurns(turns).map((t) => t.text),
+    ['What is this lesson about? Please answer in just one short sentence.', 'It covers reading a grid.', 'Next?'],
+  );
   // A lesson change or a typed message keeps adjacent speech separate.
   addDelta(turns, 'user', 'New page', 9000, 9400, turns.length);
   turns.push({ role: 'user', text: 'typed', kind: 'typed' });
   addDelta(turns, 'user', 'Read it', 9400, 9800);
-  assert.deepEqual(turns.slice(2).map((t) => t.text), ['Next?', 'New page', 'typed', 'Read it']);
+  assert.deepEqual(
+    turns.slice(2).map((t) => t.text),
+    ['Next?', 'New page', 'typed', 'Read it'],
+  );
   addDelta(turns, 'assistant', 'Call fill', 10000, 10400);
   addDelta(turns, 'assistant', 'Rect.', 10400, 10600);
   addDelta(turns, 'assistant', 'Then check', 11000, 11400);
   turns.push({ role: 'user', text: 'Why?', kind: 'typed' });
   addDelta(turns, 'assistant', '.', 11400, 11600);
   addDelta(turns, 'assistant', 'Because', 13000, 13200);
-  assert.deepEqual(turns.slice(-3).map((t) => t.text), ['Call fillRect. Then check.', 'Why?', 'Because']);
+  assert.deepEqual(
+    turns.slice(-3).map((t) => t.text),
+    ['Call fillRect. Then check.', 'Why?', 'Because'],
+  );
 });
 
 // Import all data-owning modules only after isolating the profile. Never load a real API key.
@@ -129,9 +134,10 @@ const post = async (path: string, body: unknown) => {
   assert.equal(response.status, 200, text);
   return text;
 };
-const chat = (key: string) =>
+const chat = (key: string, view?: unknown) =>
   post('chat', {
     itemKey: key,
+    view,
     message: 'Where should I look?',
     provider: 'openai',
     model: 'test-model',
@@ -152,7 +158,9 @@ test('voice navigation refreshes full backend context even when both tasks have 
     key: 'test-only-key',
     remember: false,
   });
-  await chat(a.key);
+  await chat(a.key, { file: 'server/models/User.ts', line: 2, end: 5, panel: 'tests', notes: 'private contents' });
+  assert.match(turns.at(-1)?.note ?? '', /User\.ts \(selection 2–5\).*tests/);
+  assert.doesNotMatch(turns.at(-1)?.note ?? '', /private contents/);
   const started = await post('voice/session', {
     itemKey: a.key,
     sdp: 'v=0\r\n',
@@ -168,6 +176,15 @@ test('voice navigation refreshes full backend context even when both tasks have 
   assert.equal(active.backend, configs[0].session.delegation.responses.model);
   assert.match(configs[0].session.delegation.responses.instructions, new RegExp(a.key));
   sent.length = 0;
+  const view = { file: 'server/models/User.ts', line: 3, panel: 'replay', frame: 6 };
+  await post('voice/event', { id, type: 'view', itemKey: b.key, view });
+  assert.equal(sent.length, 0);
+  await post('voice/event', { id, type: 'view', itemKey: a.key, view });
+  await post('voice/event', { id, type: 'view', itemKey: a.key, view });
+  assert.equal(
+    sent.filter((e) => e.type === 'session.thinking.append' && e.content.includes('replay, step 6')).length,
+    1,
+  );
   emitActivity({ type: 'open', item: b });
   const update = sent.find((e) => e.type === 'session.update');
   assert.ok(update?.session.delegation.responses.instructions.includes(b.key));
@@ -213,6 +230,21 @@ test('a saved pre-fix thread with an unknown model cursor refreshes context on r
   });
   await chat(task.key);
   assert.ok(turns.at(-1)?.context?.includes(task.key));
+});
+
+test('The mentor can identify a visible walkthrough from course coordinates, without arbitrary page text', async () => {
+  const { pagesFor } = await import('../shared/reading');
+  const { viewNote } = await import('../server/mentor/context');
+  const lesson = cur.byKey.get('m09/l1-n-plus-one')!;
+  assert.equal(lesson.kind, 'lesson');
+  const part = pagesFor(lesson.body).findIndex((p) => p.interactive);
+  assert.ok(part >= 0);
+  await chat(lesson.key, { part, example: 0, frame: 2, text: 'private contents' });
+  assert.match(turns.at(-1)?.note ?? '', /Reading part.*looking at.*step 2/);
+  assert.doesNotMatch(turns.at(-1)?.note ?? '', /private contents/);
+  assert.equal(viewNote(lesson, { part: -1 }), '');
+  assert.equal(viewNote(a, { file: 'hidden.ts', line: 10 }), '');
+  assert.equal(viewNote(a, { file: '__proto__' }), '');
 });
 test('navigation during a backend response queues replacement context and rejects stale tools', async () => {
   await post('voice/session', {

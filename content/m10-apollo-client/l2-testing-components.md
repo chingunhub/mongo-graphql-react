@@ -24,6 +24,12 @@ expect(screen.getByRole('heading', { name: 'Done' })).toBeTruthy();
 | `queryBy…` | returns `null` | asserting something is **absent** |
 | `findBy…` | waits (retries), then throws | things that appear **after** async work — like data |
 
+Try the same response with all three queries. **Watch the order.** Does the test finish before the issue appears? Now choose **Error** and find the role the component renders instead. The example uses Testing Library against the panel you see. Each run starts on the loading screen.
+
+```viz ui-test
+{}
+```
+
 And the selector kinds, from most to least preferred: `ByRole` (`button`, `listitem`, `combobox`, `alert`, `heading`…), `ByLabelText` (form fields), `ByText`, then `ByTestId` as a last resort.
 
 This is why the briefs in this module say things like *"a `<select>` labelled **Status filter**"* and *"an error message with `role="alert"`"*: those are the handles tests (and assistive tech) use. Accessible markup and testable markup turn out to be the same thing.

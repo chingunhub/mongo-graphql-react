@@ -171,6 +171,12 @@ And the check runs on every event for every listener, so keep it cheap. A databa
 > [!WARNING] The filter is too late for authentication
 > `withFilter` runs when events arrive. Someone with no session can still open the subscription and sit there. If they aren't allowed to subscribe, reject them in `subscribe`, up front. Don't lean on the filter to do that job.
 
+Try publishing one East sale from North in the simulation. Leave the region preference alone, change the tenant check, then publish again. Which listener gained access to the first event by mistake? Which listener can see both regions?
+
+```viz audience-lab
+{}
+```
+
 ## Memory or Redis?
 
 The in-memory `PubSub` has a limit that's easy to miss: it only reaches listeners **in the same process**. Run two copies of a plugin and a mutation on copy A won't reach a client connected to copy B.

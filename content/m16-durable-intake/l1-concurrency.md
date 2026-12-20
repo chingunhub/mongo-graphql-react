@@ -19,6 +19,10 @@ That last note is the nasty part. The database ends up looking healthy, and the 
 
 "But JavaScript is single-threaded!" Sure, in one process, and we saw in the last module how far that gets you. Each `await` is a gap. And real deployments run several processes of each service anyway, so a lock in one process's memory can't see the others.
 
+```viz seat-race
+{}
+```
+
 ## Move the condition into the write
 
 The fix is the same trick as Module 3: stop asking and start *attempting*. Make the precondition part of the write itself, so MongoDB checks it and makes the change as one step.

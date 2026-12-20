@@ -16,6 +16,7 @@ interface Svc {
   proc: ChildProcess | null;
   status: 'stopped' | 'starting' | 'running' | 'crashed';
   log: string[];
+  boot?: Promise<{ status: Svc['status']; port: number; log: string[] }>;
 }
 
 const services: Record<string, Svc> = {
@@ -48,6 +49,23 @@ async function waitForReady(svc: Svc, proc: ChildProcess, ms = 45000) {
  * The boot file imports `./server/index` (startServer) and `./__boot__/seed`.
  */
 export async function startService(
+  name: 'reference' | 'mine', files: Files, dbName: string, reseed: boolean,
+  stage?: { auth: boolean },
+) {
+  const svc = services[name];
+  // Opening the sample project while the course is loading shares the same seed.
+  if (name === 'reference' && svc.boot) return svc.boot;
+  const boot = startChild(name, files, dbName, reseed, stage).catch((error: Error) => {
+    svc.status = 'crashed';
+    svc.log.push('Could not start server: ' + error.message);
+    return serviceInfo(name);
+  });
+  svc.boot = boot;
+  try { return await boot; }
+  finally { if (svc.boot === boot) svc.boot = undefined; }
+}
+
+async function startChild(
   name: 'reference' | 'mine',
   files: Files,
   dbName: string,
@@ -99,6 +117,12 @@ export async function startService(
   };
   proc.stdout?.on('data', push);
   proc.stderr?.on('data', push);
+  proc.once('error', (error) => {
+    if (svc.proc !== proc) return;
+    svc.proc = null;
+    svc.status = 'crashed';
+    svc.log.push('[server error] ' + error.message);
+  });
   proc.on('exit', (code) => {
     if (svc.proc === proc) {
       svc.proc = null;
@@ -137,10 +161,21 @@ export function stopAll() {
 /** Forward a GraphQL request to a running child service. */
 export async function proxyGraphQL(name: 'reference' | 'mine', body: unknown, auth?: string) {
   const svc = services[name];
+  // Wait before sending the request once. A mutation must never be retried on a
+  // network error because the first attempt could have committed successfully.
+  if (name === 'reference' && svc.boot) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([svc.boot, new Promise<void>(resolve => { timer = setTimeout(resolve, 12000); })]);
+    } finally { clearTimeout(timer); }
+  }
   if (svc.status !== 'running') {
+    const next = name === 'reference'
+      ? svc.status === 'starting' ? 'Wait for the API indicator to turn green, then run again.' : 'Open Taskforge to check the reference server log and restart it.'
+      : 'Start your project from Taskforge.';
     return {
       status: 503,
-      json: { errors: [{ message: `The ${name === 'reference' ? 'reference' : 'Taskforge'} server is ${svc.status}.` }] },
+      json: { errors: [{ message: `The ${name === 'reference' ? 'reference' : 'Taskforge'} server ${svc.status === 'crashed' ? 'failed to start' : 'is ' + svc.status}. ${next}` }] },
     };
   }
   const r = await fetch(`http://127.0.0.1:${svc.port}/graphql`, {
@@ -181,6 +216,8 @@ export async function buildBrowserBundle(key: string, files: Files, entry: strin
     const result = await esbuild.build({
       absWorkingDir: dir,
       entryPoints: [entry],
+      inject: /^(?:review\/)?m\d\d\//.test(key) && Object.values(files).some(s => s.includes('@apollo/client'))
+        ? [join(ROOT, 'sandbox', 'cache-watch.mjs')] : [],
       bundle: true,
       platform: 'browser',
       format: 'esm',

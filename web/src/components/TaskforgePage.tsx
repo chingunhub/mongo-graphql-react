@@ -1,6 +1,7 @@
+import { ProjectHeader, type ProjectTab } from './ProjectHeader';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type CompileError, type LaunchInfo, type ReferenceInfo } from '../api';
-import { useCurriculum } from '../App';
+import { useCurriculum } from '../curriculum';
 import { onLinkClick } from '../router';
 import { GraphQLTry } from './GraphQLTry';
 import { ProjectFiles, type SourceMode } from './ProjectFiles';
@@ -41,7 +42,7 @@ export function TaskforgePage() {
   const modules = (data?.modules ?? []).filter((mod) => mod.number >= 1 && mod.number <= 13);
   const steps = modules.flatMap((mod) => mod.items).filter((item) => item.workspace === 'taskforge');
   const passed = steps.filter((step) => step.status === 'passed').length;
-  const [tab, setTab] = useState<'map' | 'files' | 'path' | 'run'>('map');
+  const [tab, setTab] = useState<ProjectTab>('map');
   const rootRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     rootRef.current?.closest('main')?.scrollTo({ top: 0 });
@@ -111,53 +112,7 @@ export function TaskforgePage() {
   const current = modules.find((mod) => mod.items.some((item) => !isDone(item)));
   return (
     <div ref={rootRef} className="home relaydesk-page">
-      <nav className="project-switch" aria-label="Project chapters">
-        <a href="/taskforge" aria-current="page" onClick={onLinkClick}>
-          Taskforge · foundations
-        </a>
-        <a href="/relaydesk" onClick={onLinkClick}>
-          Relaydesk · connected systems
-        </a>
-      </nav>
-      {tab === 'map' ? (
-        <section className="hero">
-          <span className="relaydesk-eyebrow">YOUR FIRST PROJECT · MODULES 1–13</span>
-          <h1>
-            Build an issue tracker <span style={{ color: 'var(--forge)' }}>from the database up.</span>
-          </h1>
-          <p>
-            A Mongoose data layer, a GraphQL API with auth, DataLoader and cursor pagination, and a React +
-            Apollo Client board. Each forge step adds to the code you already wrote.
-          </p>
-        </section>
-      ) : (
-        <header className="relay-project-heading">
-          <h1>Taskforge</h1>
-          <p>Your full-stack workspace</p>
-        </header>
-      )}
-      <nav className="relay-tabs" aria-label="Taskforge views">
-        {(
-          [
-            ['map', 'Architecture map'],
-            ['files', 'Project files'],
-            ['path', 'Build path'],
-            ['run', 'Run'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            className={tab === id ? 'active' : ''}
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-        <span>
-          {passed}/{steps.length} built
-        </span>
-      </nav>
+      <ProjectHeader tab={tab} setTab={setTab} built={passed} total={steps.length} />
       {tab === 'map' && (
         <ProjectMap
           name="Taskforge"
@@ -166,7 +121,6 @@ export function TaskforgePage() {
           journeys={taskforgeJourneyOptions}
           framesFor={(id) => taskforgeJourney(id as TaskforgeJourney)}
           firstPiece="user"
-          intro="Every forge step owns real files. Select a piece to see why it exists and where you build it."
           openFile={openFile}
         />
       )}
@@ -247,9 +201,9 @@ export function TaskforgePage() {
         <>
           <h2 className="section-title">Run Taskforge</h2>
           <p className="section-sub">
-            The finished reference and your project run on separate demo databases, so nothing you do in one
-            shows up in the other. Using the reference doesn't mark any step complete. On either board, log in
-            as <code>ada@taskforge.dev</code> / <code>password123</code>.
+            The finished reference and your project run on separate demo databases, so nothing you do in one shows up in
+            the other. Using the reference doesn't mark any step complete. On either board, log in as{' '}
+            <code>ada@taskforge.dev</code> / <code>password123</code>.
           </p>
           <div className="relaydesk-launch-grid">
             <section className="card relaydesk-launch">
@@ -294,16 +248,15 @@ export function TaskforgePage() {
                     </button>
                   </div>
                   <p className="section-sub">
-                    <span className={'status-dot ' + info?.status} /> server {info?.status}. Runs your saved code
-                    from {info?.count} of {info?.total} steps, including any unfinished edits you have saved for
-                    the next step.
+                    <span className={'status-dot ' + info?.status} /> server {info?.status}. Runs your saved code from{' '}
+                    {info?.count} of {info?.total} steps, including any unfinished edits you have saved for the next
+                    step.
                   </p>
                 </>
               ) : (
                 <p>
-                  Nothing runs yet, and that's expected. Models and repositories have no way in from the
-                  outside. Module 7 gives your code an API, and from then on you can run the latest step you
-                  passed.
+                  Nothing runs yet, and that's expected. Models and repositories have no way in from the outside. Module
+                  7 gives your code an API, and from then on you can run the latest step you passed.
                 </p>
               )}
             </section>
@@ -342,9 +295,9 @@ export function TaskforgePage() {
                     </section>
                   )}
                 </>
-              ) : (
-                ref?.log.length ? <pre className="card taskforge-log">{ref.log.join('\n')}</pre> : null
-              )}
+              ) : ref?.log.length ? (
+                <pre className="card taskforge-log">{ref.log.join('\n')}</pre>
+              ) : null}
             </>
           )}
           {view === 'mine' && stage && (

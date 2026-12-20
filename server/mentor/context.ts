@@ -1,6 +1,8 @@
 import type { Item } from '../content.js';
 import { getProgress, peekItem } from '../progress.js';
 import type { MentorDeps } from './tools.js';
+import { pagesFor } from '../../shared/reading.js';
+import { examplesIn } from '../../shared/examples.js';
 
 const LANGUAGE_NAMES = { en: 'English', mn: 'Mongolian' } as const;
 /** Focus files above this many characters are left for read_file instead of the snapshot. */
@@ -8,6 +10,55 @@ const SNAPSHOT_LIMIT = 120_000;
 
 export function languageName(): string {
   return LANGUAGE_NAMES[getProgress().settings.language ?? 'en'] ?? 'English';
+}
+
+// Resolve browser coordinates against the actual course. No free-form browser
+// text (including private notes, quiz answers or console output) enters here.
+export function viewNote(item: Item, raw: unknown, files: Record<string, string> = {}): string {
+  if (!raw || typeof raw !== 'object') return '';
+  const view = raw as Record<string, unknown>;
+  const index = (n: unknown) => (typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : -1);
+  const frame = index(view.frame);
+  const step = frame > 0 && frame <= 10_000 ? ', step ' + frame : '';
+  if (item.kind === 'lesson') {
+    const parts = pagesFor(item.body, item.minutes);
+    const i = index(view.part);
+    const part = parts[i];
+    if (!part) return '';
+    const example = examplesIn(part.text)[index(view.example)];
+    return (
+      'Reading part ' +
+      (i + 1) +
+      ' of ' +
+      parts.length +
+      ' (“' +
+      part.title +
+      '”)' +
+      (example ? ', looking at “' + example.title + '”' + step : '') +
+      '.'
+    );
+  }
+  const file = view.file;
+  if (typeof file !== 'string' || !Object.hasOwn(files, file) || typeof files[file] !== 'string') return '';
+  const total = files[file].split('\n').length;
+  const line = index(view.line),
+    end = index(view.end);
+  const selected =
+    line > 0 && line <= total
+      ? end >= line && end <= total
+        ? ' (selection ' + line + '–' + end + ')'
+        : ' (line ' + line + ')'
+      : '';
+  const panel = ['tests', 'console', 'preview', 'versions', 'replay'].find((p) => p === view.panel);
+  const example = view.example === true && item.example;
+  return (
+    'Open file ' +
+    file +
+    selected +
+    '.' +
+    (panel ? ' Visible panel: ' + panel + (panel === 'replay' ? step : '') + '.' : '') +
+    (example ? ' Open example “' + example.title + '” from ' + example.key + '.' : '')
+  );
 }
 
 /** Test names from the test files, for the item context. The test bodies stay out of it. */
@@ -46,7 +97,9 @@ export function itemContext(deps: MentorDeps, item: Item, { talk = false } = {})
     item.instructions,
     '',
     '## Files',
-    ...Object.keys(files).map((p) => `- ${p}${ro.has(p) ? ' (read-only)' : ''}${item.focus.includes(p) ? ' (focus)' : ''}`),
+    ...Object.keys(files).map(
+      (p) => `- ${p}${ro.has(p) ? ' (read-only)' : ''}${item.focus.includes(p) ? ' (focus)' : ''}`,
+    ),
     '',
     '## Tests',
     ...testNames(item.tests).map((n) => `- ${n}`),
@@ -78,6 +131,8 @@ export function progressNote(item: Item): string {
   }
   const ip = peekItem(item.key);
   const status = ip?.status ?? 'new';
-  const last = ip?.lastResult ? `last submit ${ip.lastResult.passed}/${ip.lastResult.total} tests passing` : 'not submitted yet';
+  const last = ip?.lastResult
+    ? `last submit ${ip.lastResult.passed}/${ip.lastResult.total} tests passing`
+    : 'not submitted yet';
   return `Update: status ${status}, ${ip?.attempts ?? 0} submitted attempts, ${last}, ${ip?.hintsShown ?? 0} of ${item.hints.length} hints shown.`;
 }

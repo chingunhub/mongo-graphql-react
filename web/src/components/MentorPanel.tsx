@@ -1,7 +1,10 @@
 // The AI mentor's chat drawer. The learner brings an Anthropic or OpenAI key. See docs/mentor/PLAN.md.
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Mic, MicOff, PhoneOff, Settings2 } from 'lucide-react';
 import { hasString, t, type StringKey } from '../i18n';
 import { Markdown } from './Markdown';
+import { prepareTutorView, tutorView } from '../tutorView';
 import { addDelta, cleanSpeech, type SpokenTurn } from '../../../shared/transcript';
 
 type ProviderId = 'anthropic' | 'openai';
@@ -367,7 +370,21 @@ function Settings({
   );
 }
 
-export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClose: () => void }) {
+export function MentorPanel({
+  item,
+  prompt,
+  onLive,
+  onPrepared,
+  minimized,
+  restore,
+}: {
+  item: MentorItem | null;
+  prompt: { itemKey: string; text: string } | null;
+  onLive: (live: boolean) => void;
+  onPrepared: () => void;
+  minimized: HTMLDivElement | null;
+  restore: () => void;
+}) {
   const [status, setStatus] = useState<Status | null>(null);
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState<'chat' | 'settings'>('chat');
@@ -380,6 +397,9 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
   /** provider|scope of the thread on screen. */
   const [loaded, setLoaded] = useState('');
   const [draft, setDraft] = useState('');
+  const input = useRef<HTMLTextAreaElement>(null);
+  const unsent = useRef(new Map<string, string>());
+  const draftItem = useRef(item?.key);
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [efforts, setEfforts] = useState<Record<string, string | null>>(() => ({
@@ -389,11 +409,32 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const [call, setCall] = useState<Call | null>(null);
+  const callAttempt = useRef(0);
   const rtc = useRef<{ pc: RTCPeerConnection; stream: MediaStream; audio: HTMLAudioElement; id?: string } | null>(null);
   const inCall = !!call && call.phase !== 'ended';
   /** The Nudges switch: on, the mentor may speak up when the learner seems stuck. */
   const [nudgesOn, setNudgesOn] = useState(() => stored('forge-mentor-nudges') !== 'off');
   const locked = busy || inCall;
+  useEffect(() => {
+    onLive(inCall);
+  }, [inCall, onLive]);
+  useEffect(() => {
+    if (minimized && inCall && call?.view?.capAsk != null) restore();
+  }, [minimized, inCall, call?.view?.capAsk, restore]);
+  useEffect(() => {
+    const previous = draftItem.current;
+    if (previous === item?.key) return;
+    if (previous) unsent.current.set(previous, draft);
+    draftItem.current = item?.key;
+    setDraft(unsent.current.get(item?.key ?? '') ?? '');
+  }, [item?.key]);
+  useEffect(() => {
+    if (!prompt || prompt.itemKey !== item?.key) return;
+    setView('chat');
+    setDraft((s) => (s ? s + '\n\n' + prompt.text : prompt.text));
+    onPrepared();
+    requestAnimationFrame(() => input.current?.focus());
+  }, [prompt, item?.key]);
 
   const loadStatus = () => json<Status>('/api/mentor/status').then(setStatus, () => setFailed(true));
   useEffect(() => {
@@ -490,9 +531,10 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
       setMessages([]);
       setLastItem(null);
     }
-    await json('/api/mentor/prefs', { method: 'PUT', body: JSON.stringify({ provider: next, model: nextModel }) }).catch(
-      () => {},
-    );
+    await json('/api/mentor/prefs', {
+      method: 'PUT',
+      body: JSON.stringify({ provider: next, model: nextModel }),
+    }).catch(() => {});
     setStatus({ ...s, provider: next, model: nextModel });
   }
 
@@ -551,7 +593,9 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
     setDraft('');
     pinned.current = true;
     setCall((c) => (c ? { ...c, turns: [...c.turns, { role: 'user', kind: 'typed', text }] } : c));
-    void json('/api/mentor/voice/event', { method: 'POST', body: JSON.stringify({ id, type: 'typed', text }) }).catch(() => {});
+    void json('/api/mentor/voice/event', { method: 'POST', body: JSON.stringify({ id, type: 'typed', text }) }).catch(
+      () => {},
+    );
   }
 
   async function send(text?: string) {
@@ -574,16 +618,18 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
     const ctl = new AbortController();
     abortRef.current = ctl;
     try {
+      const view = await prepareTutorView(item.key);
       const res = await fetch('/api/mentor/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ itemKey: item.key, message, effort: chosenEffort, provider: provider.id, model }),
+        body: JSON.stringify({ itemKey: item.key, message, effort: chosenEffort, provider: provider.id, model, view }),
         signal: ctl.signal,
       });
       if (!res.ok || !res.body) {
         const body = await res.json().catch(() => ({}));
         throw new Error(errorText(body, `HTTP ${res.status}`));
       }
+      window.dispatchEvent(new CustomEvent('forge:mentored', { detail: item.key }));
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buf = '';
       for (;;) {
@@ -601,7 +647,8 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
             patchLast((m) => {
               const steps = [...(m.steps ?? [])];
               const last = steps.at(-1);
-              if (ev.append && last && last.kind === ev.kind) steps[steps.length - 1] = { ...last, text: last.text + ev.text };
+              if (ev.append && last && last.kind === ev.kind)
+                steps[steps.length - 1] = { ...last, text: last.text + ev.text };
               else steps.push({ kind: ev.kind, text: ev.text });
               return { ...m, steps };
             });
@@ -639,6 +686,7 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
 
   /** Stops the microphone and the connection. The server saves the call when OpenAI closes it. */
   function hangUp() {
+    ++callAttempt.current;
     const r = rtc.current;
     rtc.current = null;
     if (!r) return;
@@ -659,7 +707,13 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
       const url = threadUrl(screen.item.key, 'openai');
       json<{ messages: Msg[]; lastItem: string | null }>(url).then(
         (r) => {
-          if (request !== threadRequest.current || screenRef.current.want !== screen.want || screenRef.current.busy || screenRef.current.inCall) return;
+          if (
+            request !== threadRequest.current ||
+            screenRef.current.want !== screen.want ||
+            screenRef.current.busy ||
+            screenRef.current.inCall
+          )
+            return;
           setMessages(r.messages);
           setLastItem(r.lastItem);
           setCall((c) => (c && c.phase === 'ended' ? { ...c, turns: [] } : c));
@@ -682,6 +736,7 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
         return { ...c, turns };
       });
     } else if (ev.type === 'session.started') {
+      if (item) window.dispatchEvent(new CustomEvent('forge:mentored', { detail: item.key }));
       setCall((c) => (c && c.phase === 'connecting' ? { ...c, phase: 'live' } : c));
     } else if (ev.type === 'session.closed') {
       callEnded(String(ev.reason ?? ''));
@@ -690,6 +745,7 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
 
   async function startCall() {
     if (!item || locked) return;
+    const attempt = ++callAttempt.current;
     setNotice('');
     pinned.current = true;
     setCall({ phase: 'connecting', turns: [], seconds: 0, muted: false });
@@ -699,6 +755,7 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch (e) {
+      if (attempt !== callAttempt.current) return;
       const name = (e as Error).name;
       const error =
         name === 'NotFoundError'
@@ -709,11 +766,17 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
       setCall({ phase: 'ended', turns: [], seconds: 0, muted: false, error });
       return;
     }
-    const pc = new RTCPeerConnection();
-    const audio = new Audio();
-    audio.autoplay = true;
-    rtc.current = { pc, stream, audio };
+    // The microphone prompt can outlive its panel. Don't start a call or
+    // keep recording when the learner already closed it.
+    if (attempt !== callAttempt.current) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     try {
+      const pc = new RTCPeerConnection();
+      const audio = new Audio();
+      audio.autoplay = true;
+      rtc.current = { pc, stream, audio };
       stream.getTracks().forEach((tr) => pc.addTrack(tr, stream));
       pc.onconnectionstatechange = () => {
         if (pc.connectionState !== 'failed' || rtc.current?.pc !== pc) return;
@@ -725,6 +788,7 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
       // The events channel has to exist before the offer.
       const channel = pc.createDataChannel('oai-events');
       channel.onmessage = (m) => {
+        if (rtc.current?.pc !== pc) return;
         try {
           onCallEvent(JSON.parse(String(m.data)));
         } catch {
@@ -733,6 +797,7 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
       };
       await pc.setLocalDescription(await pc.createOffer());
       await iceGathered(pc);
+      if (attempt !== callAttempt.current) return;
       const r = await json<{ id: string; sdp: string }>('/api/mentor/voice/session', {
         method: 'POST',
         body: JSON.stringify({
@@ -742,10 +807,16 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
           nudges: nudgesOn,
         }),
       });
-      if (rtc.current) rtc.current.id = r.id;
+      if (attempt !== callAttempt.current || rtc.current?.pc !== pc) {
+        void json('/api/mentor/voice/end', { method: 'POST', body: JSON.stringify({ id: r.id }) }).catch(() => {});
+        return;
+      }
+      rtc.current.id = r.id;
       setCall((c) => (c ? { ...c, id: r.id } : c));
       await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
     } catch (e) {
+      if (attempt !== callAttempt.current) return;
+      if (!rtc.current) stream.getTracks().forEach((track) => track.stop());
       const id = rtc.current?.id;
       hangUp();
       if (id) void json('/api/mentor/voice/end', { method: 'POST', body: JSON.stringify({ id }) }).catch(() => {});
@@ -761,7 +832,9 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
       () => null,
     );
     if (rtc.current) return; // A new call took over while the previous usage settled.
-    setCall((c) => (c?.id === id ? { ...c, view: v ?? c.view, seconds: v?.seconds ?? c.seconds, reason: 'close_requested' } : c));
+    setCall((c) =>
+      c?.id === id ? { ...c, view: v ?? c.view, seconds: v?.seconds ?? c.seconds, reason: 'close_requested' } : c,
+    );
     callEnded('close_requested');
   }
 
@@ -772,21 +845,34 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
     if (id) void json('/api/mentor/voice/nudges', { method: 'POST', body: JSON.stringify({ id, on }) }).catch(() => {});
   }
 
-  // In a lesson, the call hears which section the learner is reading.
+  // Stable changes only. Moving the caret or playing an animation shouldn't
+  // send a stream of context notes while the learner is talking.
   useEffect(() => {
-    if (call?.phase !== 'live' || !call.id || item?.kind !== 'lesson') return;
+    if (call?.phase !== 'live' || !call.id || !item) return;
     const id = call.id;
     let last = '';
+    let candidate = '';
+    let pending = false;
     const look = () => {
-      const heads = [...document.querySelectorAll<HTMLElement>('.lesson-page h1, .lesson-page h2, .lesson-page h3')];
-      const line = window.innerHeight * 0.35;
-      const here = heads.filter((h) => h.getBoundingClientRect().top < line).at(-1) ?? heads[0];
-      const heading = here?.textContent?.trim() ?? '';
-      if (!heading || heading === last) return;
-      last = heading;
-      void json('/api/mentor/voice/event', { method: 'POST', body: JSON.stringify({ id, type: 'section', heading }) }).catch(
-        () => {},
-      );
+      if (pending || document.hidden) return;
+      const view = tutorView(item.key);
+      if (!view) return;
+      const next = JSON.stringify(view);
+      const stable = candidate === next;
+      candidate = next;
+      if (next === last || (last && !stable)) return;
+      pending = true;
+      void json<{ ok: boolean }>('/api/mentor/voice/event', {
+        method: 'POST',
+        body: JSON.stringify({ id, type: 'view', itemKey: item.key, view }),
+      })
+        .then((reply) => {
+          if (reply.ok) last = next;
+        })
+        .catch(() => {})
+        .finally(() => {
+          pending = false;
+        });
     };
     look();
     const tick = setInterval(look, 1500);
@@ -796,9 +882,10 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
   async function keepGoing() {
     const id = rtc.current?.id ?? call?.id;
     if (!id) return;
-    const v = await json<CallView>('/api/mentor/voice/continue', { method: 'POST', body: JSON.stringify({ id }) }).catch(
-      () => null,
-    );
+    const v = await json<CallView>('/api/mentor/voice/continue', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    }).catch(() => null);
     if (v) setCall((c) => (c ? { ...c, view: v } : c));
   }
 
@@ -816,6 +903,7 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
     const tick = setInterval(() => {
       json<CallView>(`/api/mentor/voice/session?id=${encodeURIComponent(id)}`).then(
         (v) => {
+          if (rtc.current?.id !== id) return;
           setCall((c) => (c && c.id === id ? { ...c, view: v, seconds: Math.max(c.seconds, v.seconds) } : c));
           if (v.ended) callEnded(v.ended);
         },
@@ -830,7 +918,12 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
     () => () => {
       const id = rtc.current?.id;
       hangUp();
-      if (id) void fetch('/api/mentor/voice/end', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+      if (id)
+        void fetch('/api/mentor/voice/end', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ id }),
+        });
     },
     [],
   );
@@ -839,7 +932,10 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
   useEffect(() => {
     const bye = () => {
       const id = rtc.current?.id;
-      if (id) navigator.sendBeacon('/api/mentor/voice/end', new Blob([JSON.stringify({ id })], { type: 'application/json' }));
+      hangUp();
+      setCall((c) => (c && c.phase !== 'ended' ? { ...c, phase: 'ended' } : c));
+      if (id)
+        navigator.sendBeacon('/api/mentor/voice/end', new Blob([JSON.stringify({ id })], { type: 'application/json' }));
     };
     window.addEventListener('pagehide', bye);
     return () => window.removeEventListener('pagehide', bye);
@@ -855,8 +951,30 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
 
   return (
     <aside className="mentor-panel" aria-label={t('mentor.title')}>
+      {minimized &&
+        inCall &&
+        createPortal(
+          <div className="compact-call">
+            <button className="icon-btn" type="button" title={t('mentor.title')} onClick={restore}>
+              <span className="call-dot" />
+              {call.phase === 'connecting' ? '…' : clock(call.seconds)}
+            </button>
+            <button
+              className="icon-btn"
+              type="button"
+              title={t(call.muted ? 'mentor.voice.unmute' : 'mentor.voice.mute')}
+              onClick={toggleMute}
+              disabled={call.phase !== 'live'}
+            >
+              {call.muted ? <MicOff size={16} /> : <Mic size={16} />}
+            </button>
+            <button className="icon-btn end" type="button" title={t('mentor.voice.end')} onClick={() => void endCall()}>
+              <PhoneOff size={16} />
+            </button>
+          </div>,
+          minimized,
+        )}
       <header className="mentor-head">
-        <b>{t('mentor.title')}</b>
         {status && withKeys.length > 0 && !showForm && view === 'chat' && (
           <select
             className="mentor-pick"
@@ -896,6 +1014,7 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
         {status && (
           <button
             className={'icon-btn' + (view === 'settings' ? ' active' : '')}
+            disabled={inCall}
             onClick={() => {
               setAdding(null);
               setView((v) => (v === 'settings' ? 'chat' : 'settings'));
@@ -904,12 +1023,9 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
             title={view === 'settings' ? t('mentor.set.back') : t('mentor.settings')}
             aria-label={view === 'settings' ? t('mentor.set.back') : t('mentor.settings')}
           >
-            ⚙
+            <Settings2 size={17} />
           </button>
         )}
-        <button className="icon-btn" onClick={onClose} title={t('mentor.close')} aria-label={t('mentor.close')}>
-          ✕
-        </button>
       </header>
       {item && view === 'chat' && !showForm && <div className="mentor-about">{item.label}</div>}
 
@@ -933,13 +1049,13 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
             onDeleteAll={deleteAll}
           />
         </>
-      ) : !item ? (
+      ) : !item && !inCall ? (
         <p className="mentor-note">{t('mentor.openItem')}</p>
       ) : (
         <>
           {notice && <p className="mentor-error mentor-notice">{notice}</p>}
           <div className="mentor-log" ref={logRef} onScroll={onLogScroll}>
-            {!messages.length && (
+            {!messages.length && item && !inCall && (
               <div className="mentor-empty">
                 <p className="mentor-note">{item.kind === 'lesson' ? t('mentor.askLesson') : t('mentor.askTask')}</p>
                 {STARTERS[item.kind].map((k) => (
@@ -965,7 +1081,11 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
                     ) : live && !m.error ? (
                       <p className="mentor-note">{t('mentor.working', { s: elapsed })}</p>
                     ) : null}
-                    {m.error && <p className="mentor-error">{errorText({ error: m.error, code: m.errorCode, vars: m.errorVars })}</p>}
+                    {m.error && (
+                      <p className="mentor-error">
+                        {errorText({ error: m.error, code: m.errorCode, vars: m.errorVars })}
+                      </p>
+                    )}
                     {m.role === 'assistant' && !live && (m.cost === null || (m.cost ?? 0) > 0) && (
                       <div className="mentor-cost" title={m.usage}>
                         {m.model ? `${m.model} · ` : ''}
@@ -1091,6 +1211,7 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
             }}
           >
             <textarea
+              ref={input}
               rows={3}
               value={draft}
               placeholder={t(inCall ? 'mentor.voice.placeholder' : 'mentor.placeholder')}

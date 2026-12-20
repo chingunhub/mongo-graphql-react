@@ -1,6 +1,6 @@
 ---
 title: Query хэрхэн execute хийгддэг
-source: e7878cef61fa719a7daad22e7712f51cb7f6d6dd18a3f8beaaf3c95bf7c2f890
+source: 4375556aa061b05395f79320a512d8fc36c1574f1b0367492dae15e546905def
 ---
 
 GraphQL server ид шид шиг санагдахаа болиулдаг хичээл нь энэ. Execution-ыг нүдэнд харж чадвал performance-ийн асуудлыг урьдчилан таамаглаж, error response-ыг ойлгож, field буруу ирэхэд аль function-ыг нээхээ яв цав мэднэ.
@@ -92,6 +92,10 @@ Resolver дөрвөн argument авна: `(parent, args, context, info)`. **pare
     { focus: ['i0an', 'i1an'], caption: '`null`-ын доор юу ч ажиллахгүй: `issue[1].assignee` нь null тул түүний `name` хэзээ ч resolve хийгдэхгүй. Response-д зүгээр л `"assignee": null` гарна.', reveal: { i0an: '"Grace Hopper"' } },
   ],
 }
+```
+
+```viz selection-lab
+{}
 ```
 
 ### Default resolver

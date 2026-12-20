@@ -55,6 +55,12 @@ Book.find({
 
 Each dot-path condition on an array is checked against *any* element independently. When several conditions must describe **one** element, use `$elemMatch`.
 
+Find the book Sam rated 5. Switch filters and see which extra book drops out.
+
+```viz element-lab
+{}
+```
+
 ## Building filters dynamically
 
 A search endpoint gets a bag of optional inputs. The core pattern: **start with the conditions that always apply, then add a key only when its input was actually given.**

@@ -53,7 +53,34 @@ export function Tree({ spec }: { spec: TreeSpec }) {
 
   return (
     <VizFrame title={spec.title} s={steps.length ? s : undefined}>
-      <svg viewBox={`0 0 ${W + 10} ${H}`} style={{ maxWidth: Math.max(420, W + 10), maxHeight: 560 }}>
+      <div className="branch-list">
+        {rows.map((row) => {
+          const value = revealed[row.id] ?? row.node.value;
+          const error = value?.startsWith('!');
+          const first = steps.findIndex((st) => st.focus?.includes(row.id));
+          return (
+            <button
+              key={row.id}
+              type="button"
+              aria-current={focus.has(row.id) ? 'step' : undefined}
+              style={{ marginLeft: Math.min(row.depth, 6) * 11 }}
+              disabled={first === -1}
+              onClick={() => s.set(first)}
+            >
+              <span>
+                {row.depth ? '↳ ' : ''}
+                {row.node.label}
+              </span>
+              {value && <code className={error ? 'err' : ''}>{error ? value.slice(1) : value}</code>}
+            </button>
+          );
+        })}
+      </div>
+      <svg
+        className="branch-graph"
+        viewBox={`0 0 ${W + 10} ${H}`}
+        style={{ maxWidth: Math.max(420, W + 10), maxHeight: 560 }}
+      >
         {rows.map((r, i) => {
           if (r.parent < 0) return null;
           const p = rows[r.parent];

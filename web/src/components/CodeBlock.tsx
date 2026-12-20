@@ -1,4 +1,6 @@
 import { Highlight, themes } from 'prism-react-renderer';
+import { useState } from 'react';
+import { TextWrap } from 'lucide-react';
 import { useIsDark } from './useIsDark';
 
 const LANG_ALIAS: Record<string, string> = {
@@ -40,13 +42,25 @@ export function CodeBlock({
   showLang?: boolean;
 }) {
   const dark = useIsDark();
+  const [wrap, setWrap] = useState(true);
   const language = LANG_ALIAS[lang] ?? lang;
   return (
-    <div className="codeblock">
+    <div className={'codeblock' + (wrap ? ' wrapped' : '')}>
       {(title || showLang) && (
         <div className="codeblock-head">
           {title && <span>{title}</span>}
           {showLang && <span className="lang">{lang}</span>}
+          {code.split('\n').some((line) => line.length > 38) && (
+            <button
+              type="button"
+              className="icon-btn code-wrap"
+              title="Wrap long lines"
+              aria-pressed={wrap}
+              onClick={() => setWrap(!wrap)}
+            >
+              <TextWrap size={14} />
+            </button>
+          )}
         </div>
       )}
       <Highlight code={code.replace(/\n$/, '')} language={language} theme={dark ? themes.oneDark : themes.oneLight}>

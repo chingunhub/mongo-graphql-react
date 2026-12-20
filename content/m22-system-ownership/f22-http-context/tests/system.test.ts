@@ -78,7 +78,7 @@ test(
   'complete system crosses HTTP, Federation, tRPC and recovery boundaries',
   async () => {
     const name = 'forge_relay_verify_' + randomUUID().replaceAll('-', '');
-    const mongoUri = 'mongodb://127.0.0.1:27017/' + name;
+    const mongoUri = (process.env.FORGE_MONGO ?? 'mongodb://127.0.0.1:27017') + '/' + name;
     let app: Awaited<ReturnType<typeof startRelaydesk>> | undefined;
     const headers = (tenant = 'north', role = 'agent') => ({
       authorization: 'Bearer ' + tenant + '-' + role,

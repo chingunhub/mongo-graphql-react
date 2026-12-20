@@ -1,19 +1,30 @@
 import { useEffect, useState } from 'react';
-import { partColor, useCurriculum } from '../App';
+import { partColor, useCurriculum } from '../curriculum';
 import { api, type ItemSummary, type ModuleSummary } from '../api';
 import { currentLanguage, t } from '../i18n';
 import { onLinkClick } from '../router';
 import { allowUnload } from '../unloadGuard';
 import { languages, type Language } from '../../../shared/languages';
 import { isDone, stageProgress } from './moduleProgress';
+import { BookOpen, Bug, Check, CodeXml, Hammer, LockKeyhole } from 'lucide-react';
 
 export { isDone };
 
 export function KindIcon({ item }: { item: ItemSummary }) {
-  if (isDone(item)) return <span className="kind-icon done">✓</span>;
-  if (item.locked) return <span className="kind-icon drill">🔒</span>;
-  const glyph = { lesson: '◇', drill: '⚑', forge: '⚒', bughunt: '🐞' }[item.kind];
-  return <span className={'kind-icon ' + item.kind}>{glyph}</span>;
+  const done = isDone(item);
+  const Icon = done
+    ? Check
+    : item.locked
+      ? LockKeyhole
+      : { lesson: BookOpen, drill: CodeXml, forge: Hammer, bughunt: Bug }[item.kind];
+  return (
+    <span
+      className={'kind-icon ' + (done ? 'done' : item.kind)}
+      title={done ? 'Completed' : item.locked ? 'Locked' : item.kind}
+    >
+      <Icon size={14} />
+    </span>
+  );
 }
 
 export function Ring({ value, color, size = 18 }: { value: number; color: string; size?: number }) {
@@ -38,7 +49,7 @@ export function Ring({ value, color, size = 18 }: { value: number; color: string
 }
 
 function ModuleBlock({ mod, path }: { mod: ModuleSummary; path: string }) {
-  const containsActive = path.startsWith(`/learn/${mod.id}/`);
+  const containsActive = path.startsWith(`/learn/${mod.id}/`) || path.startsWith(`/review/${mod.id}/`);
   const [open, setOpen] = useState(containsActive);
   useEffect(() => {
     if (containsActive) setOpen(true);
@@ -47,7 +58,7 @@ function ModuleBlock({ mod, path }: { mod: ModuleSummary; path: string }) {
   const color = partColor(mod.part);
   return (
     <div className="mod" style={{ '--part-color': color } as React.CSSProperties}>
-      <button className="mod-head" onClick={() => setOpen((o) => !o)}>
+      <button className="mod-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="mod-num">{String(mod.number).padStart(2, '0')}</span>
         <span className="mod-title">{mod.title}</span>
         <Ring value={mod.items.length ? done / mod.items.length : 0} color={color} />
@@ -56,12 +67,14 @@ function ModuleBlock({ mod, path }: { mod: ModuleSummary; path: string }) {
         <ul className="mod-items">
           {mod.items.map((item) => {
             const href = `/learn/${item.key}`;
+            const active = path === href || path === '/review/' + item.key;
             return (
               <li key={item.key}>
                 <a
                   href={href}
+                  aria-current={active ? 'page' : undefined}
                   onClick={onLinkClick}
-                  className={(path === href ? 'active ' : '') + (item.locked ? 'locked' : '')}
+                  className={(active ? 'active ' : '') + (item.locked ? 'locked' : '')}
                 >
                   <KindIcon item={item} />
                   <span className="item-title">{item.title}</span>
@@ -109,11 +122,32 @@ function LanguagePicker() {
   );
 }
 
-export function Sidebar({ path }: { path: string }) {
+export function Sidebar({ path, visible = true }: { path: string; visible?: boolean }) {
   const { data } = useCurriculum();
+  useEffect(() => {
+    if (!visible || !data) return;
+    const id = requestAnimationFrame(() => {
+      const list = document.getElementById('course-list');
+      const active = list?.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!list || !active) return;
+      const box = list.getBoundingClientRect(),
+        row = active.getBoundingClientRect();
+      if (row.top < box.top + 40 || row.bottom > box.bottom - 55)
+        list.scrollTop += row.top - box.top - box.height * 0.42;
+    });
+    return () => cancelAnimationFrame(id);
+  }, [visible, path, !!data]);
   if (!data) return <nav className="sidebar" />;
   return (
-    <nav className="sidebar">
+    <nav className="sidebar" id="course-list">
+      <div className="project-shortcuts">
+        <a href="/taskforge" onClick={onLinkClick}>
+          Taskforge
+        </a>
+        <a href="/relaydesk" onClick={onLinkClick}>
+          Relaydesk
+        </a>
+      </div>
       <LanguagePicker />
       {stageProgress(data.modules).map(({ stage, done, total }) => (
         <section key={stage.number} className="stage-group">

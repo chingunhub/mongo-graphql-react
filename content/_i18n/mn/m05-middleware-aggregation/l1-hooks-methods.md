@@ -1,6 +1,6 @@
 ---
 title: Hook, method ба static
-source: 42f026960eea393835d3983b8d2b0aa5876652fa2891229669ffbdf741ea189f
+source: 287d19616ac7fb6fa7eed6b023f4e54a7d7e67b3da6065d5be0ad3637cbc07af
 ---
 
 Одоогоор чиний model-ууд өгөгдөл дээр дүрэм нэмсэн хэлбэртэй байлаа. Энэ хичээл **зан төлөв** нэмнэ. Нэгд, database operation-ы тойронд автоматаар ажилладаг код (middleware, өөрөөр хэлбэл hook). Хоёрт, model дээр байдаг function-ууд (method, static). Том codebase-д "ид шид" яг эндээс гардаг: хэн ч дуудаагүй мөртлөө юм хийгддэг. Hook, method *яг хэзээ* ажилладгийг мэдвэл л debug хийж чадна.
@@ -98,6 +98,10 @@ Hook-ын хамгийн түгээмэл bug яг энэ хуваагдлаас
 ```
 
 Дүрэм data-г ямар аргаар бичсэн ч *заавал* биелэх ёстой бол хоёр замын аль нэгийг сонго. Нэгд, query замуудыг бас хамруул (query middleware `this.getUpdate()` / `this.setUpdate()`-ээр update-ийг уншиж, өөрчилж чадна). Хоёрт, багийн дүрмийг "энэ model руу зөвхөн document-оор дамжуулж бичнэ" гэж тогтоогоод review дээр мөрдүүл.
+
+```viz document-lab
+{ hooks: true }
+```
 
 ### Query middleware
 

@@ -1,0 +1,100 @@
+.replay { container-type: inline-size; --wire: var(--action); margin: 0 auto; max-width: 1000px; }
+.playback, .request-picker, .replay-compare, .event-heading, .wire-truth, .wire-overview, .trace-fields {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.playback { gap: 2px; flex-wrap: nowrap; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.playback input { flex: 1; min-width: 28px; accent-color: var(--action); margin: 0 10px; height: 22px; cursor: ew-resize; }
+.playback span, .trace-note { color: var(--text-faint); font-size: 11px; }
+.playback span { font: 11px var(--mono); }
+.playback .icon-btn { height: 28px; min-width: 26px; padding: 0 5px; }
+.playback .icon-btn:disabled { opacity: .4; }
+.request-picker { margin: 7px 0; gap: 6px; }
+.request-picker select, .history select { padding: 5px 7px; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; font: 550 12px var(--font); color: var(--text); max-width: 100%; }
+.request-picker span { margin-left: auto; color: var(--text-dim); font-weight: 620; font-size: 12px; }
+.replay-compare { border-radius: 9px; margin: 0 0 6px; background: var(--bg); padding: 4px; }
+.replay-compare button { color: var(--text-dim); border: 0; background: transparent; border-radius: 6px; font-size: 12px; font-weight: 640; padding: 5px 12px; }
+.replay-compare button[aria-pressed=true] { color: var(--on-action); background: var(--action); }
+.replay-compare button:last-child { margin-left: auto; color: var(--forge); }
+.replay-stage.with-list { display: grid; grid-template-columns: minmax(132px,23%) minmax(0,1fr); gap: 14px; }
+.event-list { position: relative; overflow: auto; min-height: 145px; max-height: 300px; border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+.event-list button { display: block; width: 100%; border: 0; padding: 6px; background: transparent; text-align: left; border-radius: 5px; font: 11px var(--mono); overflow-wrap: anywhere; }
+.event-list button[aria-current=step], .event-list button:hover { background: var(--soft); color: var(--action); }
+.event-list button small { color: var(--text-faint); margin-right: 6px; }
+.event-view { min-width: 0; container-type: inline-size; }
+.event-heading { gap: 8px; min-height: 32px; }
+.event-heading > strong { font: 640 13px var(--mono); overflow-wrap: anywhere; }
+.event-heading > .icon-btn { margin-left: auto; height: 28px; }
+.event-layer { display: inline-block; font-size: 11px; color: var(--ink); border-left: 3px solid var(--action); padding-left: 7px; font-weight: 700; }
+.event-layer.request, .event-layer.resolver { border-color: var(--gql); }
+.event-layer.document, .event-layer.query { border-color: var(--mongo); }
+.code-link { display: inline-flex; align-items: center; gap: 5px; color: var(--action); background: var(--soft); border: 0; border-radius: 6px; font: 560 11px var(--mono); padding: 5px 7px; }
+.code-link:hover { text-decoration: underline; }
+.event-route { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 12px; align-items: center; margin: 10px 0; }
+.event-route > div { display: grid; align-content: center; min-height: 72px; padding: 12px; background: var(--bg); border-radius: 9px; overflow-wrap: anywhere; }
+.event-route .ok { background: var(--soft); color: var(--action); }
+.event-route .error { background: color-mix(in srgb,var(--bad) 8%,transparent); color: var(--bad); }
+.event-route small { color: var(--text-dim); }
+.trace-fields { margin: 6px 0; }
+.trace-fields > span { width: 48px; color: var(--text-faint); }
+.trace-fields code { background: var(--bg); padding: 4px 6px; border-radius: 5px; }
+.trace-note { margin: 6px 0 0; }
+.wire-overview { color: var(--text-dim); gap: 6px; font-size: 12px; margin: 2px 0 6px; }
+.wire-finding { margin-left: auto; color: var(--text); font-weight: 620; }
+.mismatch, .wire-overview .mismatch { color: var(--bad); }
+.wire-labels { display: grid; grid-template-columns: 44% 56%; font-size: 11px; color: var(--text-dim); font-weight: 650; }
+.wire-grid { display: grid; grid-template-columns: 30% 14% 56%; }
+.wire-column { display: flex; flex-direction: column; }
+.wire-column button { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 7px; width: 100%; display: flex; align-items: center; padding: 0 9px; gap: 7px; height: 32px; margin: 3px 0; font-size: 12.5px; text-align: left; line-height: 1.1; }
+.wire-column button.picked { border-color: var(--wire); color: var(--wire); background: var(--soft); box-shadow: inset 3px 0 0 var(--wire); }
+.wire-column button:hover { border-color: var(--wire); }
+.wire-column button:disabled { cursor: default; }
+.wire-column button > span, .wire-column button > strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wire-column button small { font: 10px var(--mono); color: var(--text-faint); }
+.targets button > strong, .targets button > svg:last-child { color: var(--wire); }
+.targets button.bad { --wire: var(--bad); }
+.targets button.picked.bad { background: color-mix(in srgb,var(--bad) 7%,transparent); }
+.batch-wires { width: 100%; min-width: 0; overflow: visible; pointer-events: none; }
+.batch-wires path { fill: none; stroke: var(--line-strong); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.batch-wires .picked path { stroke: var(--wire); stroke-width: 2.4; }
+.batch-wires .picked.bad { --wire: var(--bad); }
+.batch-wires path.bridge { stroke: var(--bg-elev); stroke-width: 6; }
+.batch-wires .picked path.packet { stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: 10 90; animation: transfer 1.7s ease-in-out 2; stroke-linecap: round; }
+@keyframes transfer { 0% { stroke-dashoffset: 20; } 100% { stroke-dashoffset: -90; } }
+.wire-truth { margin-top: 5px; gap: 5px 12px; color: var(--text-dim); }
+.wire-truth strong { color: var(--text); }
+.wire-challenge { margin-top: 10px; padding: 7px 12px; border-radius: 9px; background: var(--soft); }
+.wire-challenge summary { cursor: pointer; color: var(--action); font-weight: 650; }
+.wire-challenge button { margin: 2px; }
+.wire-challenge button[aria-pressed=true] { background: var(--action); color: var(--on-action); }
+@container (max-width: 620px) {
+  .replay-stage.with-list { display: flex; flex-direction: column; gap: 8px; }
+  .event-list { min-height: 60px; max-height: 100px; }
+  .wire-column button { font-size: 11px; padding: 0 5px; gap: 4px; }
+  .wire-overview .wire-finding { display: none; }
+}
+@container (max-width: 450px) {
+  .playback { gap: 0; }
+  .playback .icon-btn { min-width: 24px; padding: 0 4px; }
+  .playback input { margin: 0 6px; }
+  .wire-column button small, .event-heading .icon-btn span { display: none; }
+  .wire-overview { font-size: 11px; }
+  .event-heading { gap: 5px; }
+  .wire-column button { font-size: 10.5px; padding: 0 4px; }
+  .event-route { gap: 6px; }
+  .request-picker select { flex: 1; min-width: 99px; }
+  .request-picker span { font-size: 11px; }
+  .event-heading .code-link { font-size: 10px; }
+}
+@container (max-width: 360px) {
+  .wire-scroll { overflow-x: auto; }
+  .wire-grid, .wire-labels { min-width: 310px; }
+  .event-heading .event-layer { display: none; }
+}
+.trace-console { background:var(--code-bg); color:var(--text); border-radius:9px; padding:12px; font:12px/1.55 var(--mono); overflow-wrap:anywhere; white-space:pre-wrap; }
+.trace-layers { display:flex; flex-wrap:wrap; gap:5px; margin-block:10px; }
+.trace-layers button { display:flex; align-items:center; gap:5px; background:var(--bg); border:1px solid var(--line); border-radius:7px; color:var(--text-dim); font-size:11px; padding:4px 7px; }
+.trace-layers button b { font:550 10px var(--mono); }
+.trace-layers .query,.trace-layers .document { --color:var(--mongo); }
+.trace-layers .request,.trace-layers .resolver { --color:var(--gql); }
+.trace-layers .batch { --color:var(--forge); }
+.trace-layers button:hover,.trace-layers button[aria-pressed=true] { color:var(--color,var(--action)); background:color-mix(in srgb,currentColor 7%,var(--bg-elev)); border-color:currentColor; }

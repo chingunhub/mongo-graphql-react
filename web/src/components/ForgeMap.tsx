@@ -1,4 +1,4 @@
-import { useCurriculum } from '../App';
+import { useCurriculum } from '../curriculum';
 import { t, type StringKey } from '../i18n';
 import { onLinkClick } from '../router';
 

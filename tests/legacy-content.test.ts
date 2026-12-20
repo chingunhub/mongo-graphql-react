@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { ROOT } from '../server/paths';
-test('all 337 original curriculum and Taskforge content files match baseline 845e90b', () => {
+// 845e90b with the reviewed orientation, interactive lessons and isolated HTTP fixture.
+test('all 337 original course paths match their reviewed contents', () => {
   const hashes = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/legacy-content.json'), 'utf8')) as Record<
     string,
     string

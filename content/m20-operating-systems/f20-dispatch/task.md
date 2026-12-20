@@ -11,14 +11,24 @@ Tickets have carried a pending event since Module 16, and nothing has been readi
 
 ```viz-pipeline
 {
-  title: 'One dispatch run',
+  title: 'Follow a ticket through one dispatch',
   color: 'forge',
-  input: { label: 'Tickets', docs: 'this tenant only', note: 'event.delivered is false, ordered by _id' },
+  input: { label: 'Pending ticket', docs: [
+    { _id: 't1', tenant: 'north', event: { id: 't1', ticketId: 't1', tenant: 'north', type: 'ticket.opened', requestId: 'r1', delivered: false } },
+  ], note: 'One pending ticket from North, with its ID shortened to t1. The dispatcher reads only pending tickets in this tenant, in _id order.' },
   stages: [
-    { label: 'Build the envelope', code: 'version 1 + the five stored strings', note: 'delivered is storage detail, and the strict schema refuses it.' },
-    { label: 'Check it', code: 'openingEvent, tenant, ticketId', note: 'A stored event that disagrees with its ticket is a bug, and it does not get delivered.' },
-    { label: 'Deliver', code: 'await deliver(event)', note: 'The promise means the effect completed.' },
-    { label: 'Acknowledge', code: 'matchedCount must be 1', note: 'Filter by _id, tenant and event.id.' },
+    { label: 'Envelope', code: 'version 1 + five stored strings',
+      docs: [{ version: 1, id: 't1', tenant: 'north', ticketId: 't1', type: 'ticket.opened', requestId: 'r1' }],
+      note: 'The event crosses a boundary here. The storage flag **delivered** stays on the ticket.' },
+    { label: 'Verify', code: 'openingEvent · tenant · ticketId',
+      docs: [{ validShape: true, sameTenant: true, sameTicket: true }],
+      note: 'A valid event can still belong to a different ticket. Verify these identities before delivery.' },
+    { label: 'Deliver', code: 'await deliver(event)',
+      docs: [{ activities: 1, pending: 1, delivered: false }],
+      note: 'The worker has committed the effect. Stop here and the event will be retried. Which record prevents a second activity?' },
+    { label: 'Acknowledge', code: 'matchedCount === 1',
+      docs: [{ activities: 1, pending: 0, delivered: true }],
+      note: 'Only the matching ticket, tenant and event ID may be acknowledged. If nothing matched, count a failure.' },
   ],
 }
 ```

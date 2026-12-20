@@ -1,21 +1,56 @@
 import { useEffect, useState } from 'react';
+import type { ReadingTarget } from './study';
 
 const listeners = new Set<() => void>();
 const guards = new Set<() => Promise<void>>();
 let currentPath = location.pathname;
 let navigating = 0;
+// A search selection can arrive before the lesson fetch, or while it is already
+// open. Keep the destination only until the reader is ready. Never put notes in URLs.
+let destination: ReadingTarget | undefined;
+let reader: { path: string; jump: (target: ReadingTarget) => void } | undefined;
+function deliver() {
+  if (destination && reader?.path === currentPath) {
+    const target = destination;
+    destination = undefined;
+    reader.jump(target);
+  }
+}
+export function onReaderReady(key: string, jump: (target: ReadingTarget) => void) {
+  const active = { path: '/learn/' + key, jump };
+  reader = active;
+  deliver();
+  return () => {
+    if (reader === active) reader = undefined;
+  };
+}
 export function beforeNavigate(flush: () => Promise<void>) {
   guards.add(flush);
-  return () => { guards.delete(flush); };
+  return () => {
+    guards.delete(flush);
+  };
 }
-async function ready() { await Promise.all([...guards].map(flush => flush())); }
+async function ready() {
+  await Promise.all([...guards].map((flush) => flush()));
+}
 
-export async function navigate(to: string) {
-  if (to === currentPath) return;
+export async function navigate(to: string, target?: ReadingTarget) {
+  if (to === currentPath) {
+    if (target) {
+      destination = target;
+      deliver();
+    }
+    return;
+  }
   const request = ++navigating;
-  try { await ready(); } catch { return; } // The editor keeps the draft and shows its save error.
+  try {
+    await ready();
+  } catch {
+    return;
+  } // The editor keeps the draft and shows its save error.
   if (request !== navigating) return;
   history.pushState(null, '', to);
+  destination = target;
   currentPath = to;
   listeners.forEach((l) => l());
 }
@@ -23,12 +58,15 @@ export async function navigate(to: string) {
 window.addEventListener('popstate', async () => {
   const request = ++navigating;
   const target = location.pathname;
-  try { await ready(); } catch {
+  try {
+    await ready();
+  } catch {
     if (request === navigating) history.pushState(null, '', currentPath);
     return;
   }
   if (request !== navigating) return;
   currentPath = target;
+  destination = undefined;
   listeners.forEach((l) => l());
 });
 

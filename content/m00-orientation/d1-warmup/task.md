@@ -6,7 +6,9 @@ focus: [board.ts, playground.ts]
 needs: [m00/l1-welcome]
 ---
 
-A quick one so you can feel out the workbench. No databases yet — just data shaping, which you'll do constantly in resolvers.
+**Press Run before you write anything.** You’ll see the target board. The starter throws an error on purpose. Replace that line in `board.ts` and run again to see which cards your code moved.
+
+No databases yet. This is data shaping, which you'll do constantly in resolvers.
 
 Here's the kind of thing we mean. Grouping books by genre:
 

@@ -29,6 +29,7 @@ import {
   stageListEntry,
 } from './services.js';
 import { PORT, ROOT } from './paths.js';
+import { examplesIn } from '../shared/examples.js';
 import { isLanguage, type Language } from '../shared/languages.js';
 import { workspaceFiles, workspaceStatus, relaydeskLaunch } from './workspaces.js';
 import { relaydeskSource } from './relaydesk-source.js';
@@ -81,12 +82,17 @@ function readonlyPaths(task: TaskItem): string[] {
   return [...new Set([...reached.flatMap((s) => s.readonly), ...task.readonly])];
 }
 
-function isLocked(task: TaskItem): boolean {
-  if (getProgress().settings.unlockAll) return false;
-  if (task.base) return peekItem(curriculum().workspaces.get(task.base)!.at(-1)!.key)?.status !== 'passed';
-  if (!task.workspace || task.step === 0) return false;
-  const prev = curriculum().workspaces.get(task.workspace)![task.step! - 1];
-  return peekItem(prev.key)?.status !== 'passed';
+function prerequisite(task: TaskItem) {
+  const project = task.workspace ?? task.base;
+  if (!project || getProgress().settings.unlockAll) return;
+  const steps = curriculum().workspaces.get(project)!;
+  const required = task.base ? steps : steps.slice(0, task.step);
+  const previous = required.at(-1);
+  // A passed predecessor unlocks the next step even if earlier work was skipped.
+  if (!previous || peekItem(previous.key)?.status === 'passed') return;
+  const missing = required.filter(step => peekItem(step.key)?.status !== 'passed');
+  const { key, title } = missing[0];
+  return { key, title, project, count: missing.length };
 }
 
 /** The learner's finished project with the task's own files laid over it. */
@@ -175,10 +181,12 @@ function itemSummary(item: Item) {
       id: item.id,
       title: item.title,
       minutes: item.minutes,
+      examples: examplesIn(item.body),
       done: !!getProgress().lessons[item.key],
     };
   }
   const ip = peekItem(item.key);
+  const required = prerequisite(item);
   return {
     kind: item.kind,
     key: item.key,
@@ -188,7 +196,8 @@ function itemSummary(item: Item) {
     workspace: item.workspace,
     step: item.step,
     status: ip?.status ?? 'new',
-    locked: isLocked(item),
+    locked: !!required,
+    prerequisite: required,
   };
 }
 
@@ -221,17 +230,20 @@ app.get('/api/items/:mod/:item', (req, res) => {
   const item = getItem(req);
   if (!item) return void res.status(404).json({ error: 'Not found' });
   const p = getProgress();
-  const moved = p.lastVisited !== item.key;
-  p.lastVisited = item.key;
-  saveProgress();
-  if (moved) emitActivity({ type: 'open', item });
+  const summary = itemSummary(item);
+  // Exploring the project map shouldn't displace a learner's active work.
+  if (!summary.locked && p.lastVisited !== item.key) {
+    p.lastVisited = item.key;
+    saveProgress();
+    emitActivity({ type: 'open', item });
+  }
   if (item.kind === 'lesson') {
-    return void res.json({ ...itemSummary(item), body: item.body });
+    return void res.json({ ...summary, body: item.body });
   }
   const ip = peekItem(item.key);
   const attempts = ip?.attempts ?? 0;
   res.json({
-    ...itemSummary(item),
+    ...summary,
     env: item.env,
     instructions: item.instructions,
     focus: item.focus,
@@ -241,6 +253,7 @@ app.get('/api/items/:mod/:item', (req, res) => {
     hints: item.hints.slice(0, ip?.hintsShown ?? 0),
     hintCount: item.hints.length,
     needs: item.needs.map((key) => ({ key, title: curriculum().byKey.get(key)?.title ?? key })),
+    example: item.example,
     attempts,
     lastResult: ip?.lastResult,
     solutionAvailable: solutionAvailable(ip),
@@ -274,12 +287,14 @@ app.post('/api/items/:mod/:item/run', async (req, res) => {
   const entry = Object.keys(files).find(isTaskLocal);
   const out = await runJob({
     mode: 'run',
+    playgroundKey: task.key,
     files,
     env: 'node',
     db: task.db,
     entry,
   });
-  emitActivity({ type: 'run', item: task, out });
+  // The other side of a comparison isn't the learner's current attempt.
+  if (req.body.comparison !== true) emitActivity({ type: 'run', item: task, out });
   res.json(out);
 });
 

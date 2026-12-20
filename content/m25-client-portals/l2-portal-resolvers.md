@@ -180,6 +180,10 @@ There are two ideas in those two lines.
 }
 ```
 
+```viz portal-lab
+{}
+```
+
 ## Identity comes from context, never from arguments
 
 There's one more way to get the third rung wrong, and it looks innocent:

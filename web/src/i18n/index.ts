@@ -44,25 +44,22 @@ const en = {
   'stack.title': 'One request, every layer',
   'stack.bson': 'collections of BSON documents',
   'stack.1':
-    'A component declares **what data it needs** as a GraphQL query. It doesn\'t know about URLs, databases or REST endpoints.',
+    "A component declares **what data it needs** as a GraphQL query. It doesn't know about URLs, databases or REST endpoints.",
   'stack.2':
     'Apollo Client checks its **normalized cache** first. Nothing there yet, so it sends the operation over the network.',
-  'stack.3':
-    'One endpoint, one POST. The body is just JSON: the query text plus variables.',
+  'stack.3': 'One endpoint, one POST. The body is just JSON: the query text plus variables.',
   'stack.4':
     'Apollo Server **parses** the text into an AST, **validates** it against the schema (does `project` exist? is `$key` a `String!`?), then **executes** it.',
   'stack.5':
     'Execution walks the query tree and calls a **resolver function** for each field. `Query.project` gets `args = { key: "TF" }` and a per-request `context`.',
   'stack.6':
-    'The resolver uses a **Mongoose model**. Mongoose casts your filter to the schema\'s types and builds a MongoDB command.',
-  'stack.7':
-    'MongoDB runs the query (hopefully using an index) and returns BSON documents.',
+    "The resolver uses a **Mongoose model**. Mongoose casts your filter to the schema's types and builds a MongoDB command.",
+  'stack.7': 'MongoDB runs the query (hopefully using an index) and returns BSON documents.',
   'stack.8':
     'Mongoose wraps the raw document in a **Document** instance: getters, virtuals like `id`, methods, change tracking.',
   'stack.9':
     'The resolver returns that object. Child fields (`name`, `issues`) get resolved next — `issues` triggers another resolver and another query.',
-  'stack.10':
-    'Apollo Server assembles a result **shaped exactly like the query** and serializes it to JSON.',
+  'stack.10': 'Apollo Server assembles a result **shaped exactly like the query** and serializes it to JSON.',
   'stack.11':
     'Apollo Client **normalizes** the response into the cache: `Project:66f…a1` stored once, referenced everywhere.',
   'stack.12':
@@ -89,7 +86,7 @@ const en = {
   'review.skip': 'Skip this one',
   'lesson.crumb': 'Module {number} · {title}',
   'lesson.meta': 'Lesson · about {minutes} min',
-  'lesson.completed': ' · ✓ completed',
+  'lesson.completed': 'Completed',
   'lesson.next': 'Got it — next: {title} →',
   'lesson.finish': 'Mark complete ✓',
   'quiz.check': 'Quick check ·',
@@ -128,7 +125,8 @@ const en = {
   'mentor.openItem': 'Open a lesson or exercise to chat about it.',
   'mentor.askLesson': 'Ask about this lesson, or start with one of these:',
   'mentor.askTask': 'Ask about this exercise, or start with one of these:',
-  'mentor.projectNote': 'One conversation covers every step of this project, so the mentor remembers the earlier steps.',
+  'mentor.projectNote':
+    'One conversation covers every step of this project, so the mentor remembers the earlier steps.',
   'mentor.starter.task1': 'Why are my tests failing?',
   'mentor.starter.task2': 'What should I do next?',
   'mentor.starter.task3': 'Explain the idea behind this exercise',
@@ -210,7 +208,7 @@ const en = {
   'mentor.voice.mute': 'Mute',
   'mentor.voice.unmute': 'Unmute',
   'mentor.voice.end': 'End',
-  'mentor.voice.note': "Voice is English only. Use headphones, or the mentor hears itself through your speakers.",
+  'mentor.voice.note': 'Voice is English only. Use headphones, or the mentor hears itself through your speakers.',
   'mentor.voice.cost': 'Voice {time} · {voiceModel} {voice} · {backend} {backendCost}',
   'mentor.voice.limit': 'At {cap} it asks whether to keep going.',
   'mentor.voice.capAsk': 'This call has cost {cost}. Keep talking?',
@@ -228,7 +226,8 @@ const en = {
   'mentor.voice.noMic': 'No microphone found.',
   'mentor.voice.said': 'said out loud',
   'mentor.voice.nudges': 'Nudges',
-  'mentor.voice.nudgesTitle': 'On: the mentor may speak up when you seem stuck, at most every 3 minutes. Off: it only answers.',
+  'mentor.voice.nudgesTitle':
+    'On: the mentor may speak up when you seem stuck, at most every 3 minutes. Off: it only answers.',
 };
 
 export type StringKey = keyof typeof en;
@@ -266,14 +265,12 @@ const mn: Partial<Record<StringKey, string>> = {
   'home.build': 'Юу бүтээх вэ',
   'home.buildNote':
     '⚒ forge step бүр Taskforge codebase-д чинь жинхэнэ нэг хэсэг нэмдэг. Бүтээсэн хэсгүүд чинь энд гэрэлтэнэ.',
-  'home.openProject':
-    'Төслийг нээх: файлуудыг нь үзэж, юу үлдсэнийг харж, бүтээснээ ажиллуулах →',
+  'home.openProject': 'Төслийг нээх: файлуудыг нь үзэж, юу үлдсэнийг харж, бүтээснээ ажиллуулах →',
   'home.afterTitle': 'Taskforge-ийн дараа: Relaydesk',
   'home.afterBody':
     'Module 14–23-д холбогдсон системүүдийг бүтээж, debug хийнэ. Архитектурын зураг, төслийн файл бүр, build path, тусдаа reference demo-г судлаарай.',
   'home.stack': 'Бүх stack, нэг request-ээр',
-  'home.stackNote':
-    'Алхам алхмаар үз. Курсын module бүр эдгээр layer-ийн аль нэгийг нарийвчлан үздэг.',
+  'home.stackNote': 'Алхам алхмаар үз. Курсын module бүр эдгээр layer-ийн аль нэгийг нарийвчлан үздэг.',
   'home.modules': 'Module-ууд',
   'forge.passwords': 'password hook-ууд',
   'forge.dueDates': 'due date, бүх layer-д',
@@ -283,22 +280,19 @@ const mn: Partial<Record<StringKey, string>> = {
     'Component өөрт **ямар өгөгдөл хэрэгтэйгээ** GraphQL query-гээр зарлана. URL, database, REST endpoint-ийн талаар юу ч мэдэхгүй.',
   'stack.2':
     'Apollo Client эхлээд **normalized cache**-ээ шалгана. Одоохондоо хоосон тул operation-ийг network-ээр явуулна.',
-  'stack.3':
-    'Нэг endpoint, нэг POST. Body нь зүгээр л JSON: query-ийн текст, variable-ууд.',
+  'stack.3': 'Нэг endpoint, нэг POST. Body нь зүгээр л JSON: query-ийн текст, variable-ууд.',
   'stack.4':
     'Apollo Server текстийг AST болгон **parse** хийж, schema-тай тулган (`project` байдаг уу? `$key` нь `String!` мөн үү?) **validate** хийгээд, дараа нь **execute** хийнэ.',
   'stack.5':
     'Execution нь query tree-ээр явж, field бүрийн **resolver function**-ыг дууддаг. `Query.project` нь `args = { key: "TF" }` болон request бүрт шинээр үүсдэг `context`-ыг авна.',
   'stack.6':
     'Resolver **Mongoose model** ашиглана. Mongoose чиний filter-ийг schema-д заасан төрлүүд рүү cast хийгээд, MongoDB command үүсгэдэг.',
-  'stack.7':
-    'MongoDB query-г ажиллуулаад (index ашиглана гэж найдъя) BSON document-уудыг буцаана.',
+  'stack.7': 'MongoDB query-г ажиллуулаад (index ашиглана гэж найдъя) BSON document-уудыг буцаана.',
   'stack.8':
     'Mongoose түүхий document-ийг **Document** instance-д ороодог: getter-үүд, `id` шиг virtual-ууд, method-ууд, change tracking.',
   'stack.9':
     'Resolver тэр object-ыг буцаана. Дараа нь child field-үүд (`name`, `issues`) resolve болдог, `issues` бол бас нэг resolver, бас нэг query гэсэн үг.',
-  'stack.10':
-    'Apollo Server **query-тэй яг ижил хэлбэртэй** үр дүн угсарч, JSON болгон serialize хийнэ.',
+  'stack.10': 'Apollo Server **query-тэй яг ижил хэлбэртэй** үр дүн угсарч, JSON болгон serialize хийнэ.',
   'stack.11':
     'Apollo Client response-ийг cache руу **normalize** хийнэ: `Project:66f…a1` нэг л удаа хадгалагдаж, бусад бүх газраас reference-ээр заагддаг.',
   'stack.12':
@@ -310,8 +304,7 @@ const mn: Partial<Record<StringKey, string>> = {
   'review.many': '{count} товч зүйл',
   'review.intro': 'Өмнө үзсэнээсээ {count}, ойролцоогоор {minutes} минут.',
   'review.why': 'Одоо санаж сэргээвэл л толгойд үлддэг.',
-  'review.whyBack':
-    'Дахин уншихаас хурдан сэргээнэ, тэгээд зогссон газраасаа үргэлжлүүл.',
+  'review.whyBack': 'Дахин уншихаас хурдан сэргээнэ, тэгээд зогссон газраасаа үргэлжлүүл.',
   'review.start': 'Эхлэх',
   'review.notToday': 'Өнөөдөр биш',
   'review.progress': 'Warm-up · {index}/{total}',
@@ -325,7 +318,7 @@ const mn: Partial<Record<StringKey, string>> = {
   'review.next': 'Дараагийнх',
   'review.skip': 'Үүнийг алгасах',
   'lesson.meta': 'Хичээл · ойролцоогоор {minutes} мин',
-  'lesson.completed': ' · ✓ дууссан',
+  'lesson.completed': 'Дууссан',
   'lesson.next': 'Ойлголоо, дараагийнх нь: {title} →',
   'lesson.finish': 'Дууссан гэж тэмдэглэх ✓',
   'quiz.check': 'Богино шалгалт ·',
@@ -446,7 +439,8 @@ const mn: Partial<Record<StringKey, string>> = {
   'mentor.voice.mute': 'Дуу хаах',
   'mentor.voice.unmute': 'Дуу нээх',
   'mentor.voice.end': 'Дуусгах',
-  'mentor.voice.note': 'Дуут горим зөвхөн англи хэл дээр ажиллана. Чихэвч зүүгээрэй, эс бөгөөс ментор чанга яригчаар өөрийнхөө дууг сонсчихно.',
+  'mentor.voice.note':
+    'Дуут горим зөвхөн англи хэл дээр ажиллана. Чихэвч зүүгээрэй, эс бөгөөс ментор чанга яригчаар өөрийнхөө дууг сонсчихно.',
   'mentor.voice.cost': 'Дуу {time} · {voiceModel} {voice} · {backend} {backendCost}',
   'mentor.voice.limit': 'Дуудлагын зардал {cap} хүрэхэд үргэлжлүүлэх эсэхийг асууна.',
   'mentor.voice.capAsk': 'Энэ дуудлага {cost} болчихлоо. Үргэлжлүүлэх үү?',
@@ -464,7 +458,8 @@ const mn: Partial<Record<StringKey, string>> = {
   'mentor.voice.noMic': 'Микрофон олдсонгүй.',
   'mentor.voice.said': 'дуугаар хэлсэн',
   'mentor.voice.nudges': 'Сануулга',
-  'mentor.voice.nudgesTitle': 'Асаалттай үед чамайг гацсан бололтой бол ментор өөрөө дуугарч магадгүй, 3 минутад нэгээс илүүгүй. Унтраалттай үед зөвхөн асуухад хариулна.',
+  'mentor.voice.nudgesTitle':
+    'Асаалттай үед чамайг гацсан бололтой бол ментор өөрөө дуугарч магадгүй, 3 минутад нэгээс илүүгүй. Унтраалттай үед зөвхөн асуухад хариулна.',
 };
 
 let language: Language = 'en';

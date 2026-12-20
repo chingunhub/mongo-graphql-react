@@ -1,6 +1,7 @@
 import { Stepper, useStepper, VizFrame, layerColor } from './Stepper';
 import { InlineMd } from './InlineMd';
 import { CodeBlock } from '../components/CodeBlock';
+import { useId } from 'react';
 
 export interface SequenceSpec {
   title?: string;
@@ -13,24 +14,36 @@ const ROW = 44;
 const TOP = 78;
 
 export function Sequence({ spec }: { spec: SequenceSpec }) {
+  const marker = 'seq-arrow-' + useId();
   const s = useStepper(spec.steps.length);
   const n = spec.actors.length;
-  const margin = 80;
+  const margin = 86;
   const xs = Object.fromEntries(
     spec.actors.map((a, i) => [a.id, n === 1 ? W / 2 : margin + (i * (W - 2 * margin)) / (n - 1)]),
   );
   const H = TOP + spec.steps.length * ROW + 16;
   const cur = spec.steps[s.step];
-  const boxW = Math.min(150, (W - 40) / n - 12);
+  const boxW = Math.min(162, (W - 2 * margin) / Math.max(1, n - 1) - 8);
 
   return (
     <VizFrame title={spec.title} s={s}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img">
+      <div className="exchange-small">
+        {spec.steps.map((st, i) => (
+          <button key={i} type="button" onClick={() => s.set(i)} aria-current={i === s.step ? 'step' : undefined}>
+            <small>{i + 1}</small>
+            <span>
+              {spec.actors.find((a) => a.id === st.from)?.label} → {spec.actors.find((a) => a.id === st.to)?.label}
+              <code>{st.label}</code>
+            </span>
+          </button>
+        ))}
+      </div>
+      <svg className="sequence-chart" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={spec.title ?? 'Sequence'}>
         <defs>
           {['cur', 'past'].map((k) => (
             <marker
               key={k}
-              id={`seq-arrow-${k}`}
+              id={`${marker}-${k}`}
               viewBox="0 0 10 10"
               refX="9"
               refY="5"
@@ -59,7 +72,14 @@ export function Sequence({ spec }: { spec: SequenceSpec }) {
                 stroke={color}
                 strokeWidth={active ? 2 : 1}
               />
-              <text x={x} y={a.sub ? 28 : 32} textAnchor="middle" fontSize="13" fontWeight="600" fill="var(--text)">
+              <text
+                x={x}
+                y={a.sub ? 28 : 32}
+                textAnchor="middle"
+                fontSize={Math.min(13, (boxW - 10) / (0.54 * a.label.length))}
+                fontWeight="600"
+                fill="var(--text)"
+              >
                 {a.label}
               </text>
               {a.sub && (
@@ -76,19 +96,46 @@ export function Sequence({ spec }: { spec: SequenceSpec }) {
           const x2 = xs[st.to];
           const state = i === s.step ? 'cur' : i < s.step ? 'past' : 'future';
           const stroke = state === 'cur' ? 'var(--forge)' : 'var(--text-faint)';
-          const opacity = state === 'future' ? 0.13 : 1;
+          const opacity = state === 'future' ? 0.68 : 1;
+          const jump = {
+            role: 'button',
+            tabIndex: 0,
+            'aria-label': i + 1 + ' · ' + st.label,
+            onKeyDown: (event: React.KeyboardEvent) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                s.set(i);
+              }
+            },
+          };
           if (x1 === x2) {
+            // An operation on the rightmost actor needs its loop and label
+            // on the inside of the canvas, even at full diagram zoom.
+            const side = x1 > W / 2 ? -1 : 1;
             return (
-              <g key={i} opacity={opacity} style={{ transition: 'opacity .3s' }} onClick={() => s.set(i)}>
+              <g
+                key={i}
+                {...jump}
+                opacity={opacity}
+                style={{ transition: 'opacity .3s', cursor: 'pointer' }}
+                onClick={() => s.set(i)}
+              >
                 <path
-                  d={`M${x1},${y - 8} h36 v16 h-34`}
+                  d={`M${x1},${y - 8} h${side * 36} v16 h${-side * 34}`}
                   fill="none"
                   stroke={stroke}
                   strokeWidth={state === 'cur' ? 2 : 1.3}
                   strokeDasharray={st.ret ? '5 4' : undefined}
-                  markerEnd={`url(#seq-arrow-${state === 'cur' ? 'cur' : 'past'})`}
+                  markerEnd={`url(#${marker}-${state === 'cur' ? 'cur' : 'past'})`}
                 />
-                <text x={x1 + 44} y={y + 4} fontSize="12" fill="var(--text)" className="mono">
+                <text
+                  x={x1 + side * 44}
+                  textAnchor={side < 0 ? 'end' : 'start'}
+                  y={y + 4}
+                  fontSize="12"
+                  fill="var(--text)"
+                  className="mono"
+                >
                   {st.label}
                 </text>
               </g>
@@ -96,7 +143,13 @@ export function Sequence({ spec }: { spec: SequenceSpec }) {
           }
           const dir = x2 > x1 ? 1 : -1;
           return (
-            <g key={i} opacity={opacity} style={{ transition: 'opacity .3s', cursor: 'pointer' }} onClick={() => s.set(i)}>
+            <g
+              key={i}
+              opacity={opacity}
+              {...jump}
+              style={{ transition: 'opacity .3s', cursor: 'pointer' }}
+              onClick={() => s.set(i)}
+            >
               <line
                 x1={x1 + dir * 4}
                 x2={x2 - dir * 6}
@@ -105,7 +158,7 @@ export function Sequence({ spec }: { spec: SequenceSpec }) {
                 stroke={stroke}
                 strokeWidth={state === 'cur' ? 2.2 : 1.3}
                 strokeDasharray={st.ret ? '6 4' : undefined}
-                markerEnd={`url(#seq-arrow-${state === 'cur' ? 'cur' : 'past'})`}
+                markerEnd={`url(#${marker}-${state === 'cur' ? 'cur' : 'past'})`}
               />
               <text
                 x={(x1 + x2) / 2}

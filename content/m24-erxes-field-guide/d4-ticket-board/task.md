@@ -2,6 +2,8 @@
 title: 'Drill: a ticket board with three owners'
 kind: drill
 env: dom
+preview: preview.tsx
+readonly: ['preview.tsx']
 focus: ['TicketBoard.tsx', 'useQueryState.ts', 'state.ts']
 ---
 

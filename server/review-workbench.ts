@@ -145,6 +145,7 @@ export function mountReviewWorkbench(app: Express, deps: Dependencies) {
       const files = snapshot(at.task, at.attempt, req.body.files);
       const out = await run({
         mode: mode === 'submit' ? 'test' : 'run',
+        playgroundKey: mode === 'run' ? at.task.key : undefined,
         files,
         tests: mode === 'submit' ? at.task.tests : undefined,
         env: mode === 'submit' ? at.task.env : 'node',
