@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { GripHorizontal, PanelRightOpen, PanelRightClose, RotateCcw, X, Minus } from 'lucide-react';
-import { MentorPanel, type MentorItem } from './MentorPanel';
+import type { MentorItem } from './MentorPanel';
+import { Feature } from './Feature';
 import { Splitter, usePaneSize } from './Splitter';
 import { PaneWindow, PopButton, PopupNotice, remember, say, useMovable, useNarrow, usePopout, usePreference } from './Workbench';
 import { t } from '../i18n';
+
+const MentorPanel = lazy(() => import('./MentorPanel').then((m) => ({ default: m.MentorPanel })));
 
 type Prompt = { itemKey: string; text: string };
 /** Prepare an editable question. Only Send makes a model request. */
@@ -193,14 +196,16 @@ export function useMentorDesk(item: MentorItem | null) {
           <PaneWindow pane={pane} className="mentor-host">
             {tools}
             <PopupNotice pane={pane} />
-            <MentorPanel
-              item={item}
-              prompt={prompt}
-              onLive={setLive}
-              onPrepared={() => setPrompt(null)}
-              minimized={hidden ? callBar : null}
-              restore={() => minimize(false)}
-            />
+            <Feature name={say('the mentor', 'Ментор')}>
+              <MentorPanel
+                item={item}
+                prompt={prompt}
+                onLive={setLive}
+                onPrepared={() => setPrompt(null)}
+                minimized={hidden ? callBar : null}
+                restore={() => minimize(false)}
+              />
+            </Feature>
           </PaneWindow>
         )}
       </div>

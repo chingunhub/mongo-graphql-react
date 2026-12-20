@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import type { ReadingTarget } from './study';
 import { courseUrl } from './profile';
 
@@ -76,7 +76,7 @@ window.addEventListener('popstate', async () => {
 export function usePath() {
   const [path, setPath] = useState(location.pathname);
   useEffect(() => {
-    const l = () => setPath(location.pathname);
+    const l = () => startTransition(() => setPath(location.pathname));
     listeners.add(l);
     return () => void listeners.delete(l);
   }, []);

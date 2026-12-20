@@ -34,9 +34,15 @@ export function installPresence() {
     } else void connect(signal);
   }
   open();
-  window.addEventListener('pagehide', () => {
+  function close() {
     controller?.abort();
     controller = undefined;
-  });
+  }
+  window.addEventListener('pagehide', close);
   window.addEventListener('pageshow', open);
+  return () => {
+    window.removeEventListener('pagehide', close);
+    window.removeEventListener('pageshow', open);
+    close();
+  };
 }

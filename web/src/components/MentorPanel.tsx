@@ -225,6 +225,9 @@ function KeyForm({
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+  useEffect(() => onProfileLeave(() => checking || key.length
+    ? say('Unfinished key entry will be discarded.', 'Оруулж дуусаагүй түлхүүр устах болно.')
+    : ''), [checking, key]);
   const p = status.providers.find((x) => x.id === provider)!;
   const canRemember = status.keystore.kind !== 'none';
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -20,12 +20,14 @@ import { courseUrl, savedUrl } from '../profile';
 import { bookmarkKey, suggested, type Bookmark } from '../study';
 import { KindIcon, isDone, Ring } from './Sidebar';
 import { stageProgress } from './moduleProgress';
-import { StackMap } from '../viz/StackMap';
 import { ForgeMap } from './ForgeMap';
+import { Feature } from './Feature';
 import { ReviewWarmup } from './ReviewWarmup';
 import { TicketTrip } from './TicketTrip';
 import { CasePractice, RecallCase } from './CasePractice';
 import { recall, say } from './Workbench';
+
+const StackMap = lazy(() => import('../viz/StackMap').then((m) => ({ default: m.StackMap })));
 
 function PathRow({
   mod,
@@ -270,7 +272,9 @@ export function Home({ startFresh }: { startFresh: () => void }) {
         {map === 'stack' && (
           <div className="map-reader">
             <p>{t('home.stackNote')}</p>
-            <StackMap />
+            <Feature name={say('the stack map', 'бүтцийн зураг')}>
+              <StackMap />
+            </Feature>
           </div>
         )}
         {map === 'project' && (

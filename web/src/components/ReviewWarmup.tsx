@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { api, type ReviewCard, type ReviewSession } from '../api';
 import { t } from '../i18n';
 import { onLinkClick } from '../router';
 import { courseUrl } from '../profile';
-import { Quiz } from './Quiz';
+import { Feature } from './Feature';
+
+const Quiz = lazy(() => import('./Quiz').then((m) => ({ default: m.Quiz })));
 
 const WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
 
@@ -64,7 +66,7 @@ export function ReviewWarmup() {
     <section className="card review-warmup" aria-label="Review warm-up">
       <span className="num">{t('review.progress', { index: index + 1, total: cards.length })}</span>
       {card.kind === 'quiz' ? (
-        <>
+        <Feature name={t('review.drillTitle')}>
           <Quiz
             key={card.id}
             source={card.source}
@@ -82,7 +84,7 @@ export function ReviewWarmup() {
               {t('review.rereadEnd')}
             </p>
           )}
-        </>
+        </Feature>
       ) : (
         <>
           <h3>{t('review.drillTitle')}</h3>

@@ -1,5 +1,5 @@
 import { ORIGINAL, profileKey, profileUrl, validProfileId } from '../../shared/profiles';
-import { allowUnload } from './unloadGuard';
+import { allowUnload, onUnloadFlush } from './unloadGuard';
 
 const selection = 'forge-active-profile';
 function initialProfile() {
@@ -62,7 +62,11 @@ export function enterProfile(id: string) {
 const warnings = new Set<() => string>();
 export function onProfileLeave(check: () => string) {
   warnings.add(check);
-  return () => void warnings.delete(check);
+  const release = onUnloadFlush(undefined, () => Boolean(check()));
+  return () => {
+    warnings.delete(check);
+    release();
+  };
 }
 
 export function profileWarning() {

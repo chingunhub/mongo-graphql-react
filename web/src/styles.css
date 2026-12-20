@@ -30,7 +30,8 @@
   --text-dim: light-dark(#4a6060, #b6c6cb);
   --text-faint: light-dark(#617273, #96aaae);
   --code-bg: light-dark(#f6f7f4, #132228);
-  --shadow: 0 2px 5px #122b2a06, 0 7px 22px #122b2a08;
+  /* These repeat down long scrolling pages. Reserve blur for floating UI. */
+  --shadow: 0 2px 0 light-dark(#122b2a0b, #0003);
   --lift: 0 5px 12px #142a3310, 0 22px 72px #0a252932;
   --radius: 10px;
 }
@@ -1412,12 +1413,7 @@ kbd {
   border-color: var(--forge);
   color: var(--forge);
   border-style: solid;
-  animation: pulse 2s infinite;
-}
-@keyframes pulse {
-  50% {
-    box-shadow: 0 0 0 4px var(--forge-soft);
-  }
+  box-shadow: 0 0 0 3px var(--forge-soft);
 }
 
 /* ---------- resize handles ---------- */

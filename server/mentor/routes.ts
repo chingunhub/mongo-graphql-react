@@ -1,7 +1,7 @@
 // The AI mentor's routes. The learner brings their own key for Anthropic or OpenAI. Keys stay in
 // memory unless the learner ticks "Remember on this computer" (see keystore.ts). Conversations
 // are saved in DATA_DIR/mentor/threads (see threads.ts). See docs/mentor/PLAN.md.
-import type { Express, NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, Response, Router } from 'express';
 import type { Item } from '../content.js';
 import { getProgress, saveProgress } from '../progress.js';
 import { itemContext, progressNote, viewNote } from './context.js';
@@ -122,7 +122,7 @@ const ENV_KEYS: Record<ProviderId, string | undefined> = {
   openai: process.env.FORGE_MENTOR_OPENAI_KEY,
 };
 
-/** Remembered keys load once at startup; routes wait for it so the panel never flashes the key form. */
+/** Load keys once when the mentor opens. Wait before displaying the key form. */
 const ready = (async () => {
   for (const id of ORDER) {
     let key = ENV_KEYS[id] || null;
@@ -198,7 +198,7 @@ function providerStatus(p: MentorProvider) {
   };
 }
 
-export function mountMentor(app: Express, deps: MentorDeps) {
+export function mountMentor(app: Router, deps: MentorDeps) {
   app.use('/api/mentor', sameOrigin);
   app.use('/api/mentor', (_req, _res, next) => void ready.then(() => next()));
 

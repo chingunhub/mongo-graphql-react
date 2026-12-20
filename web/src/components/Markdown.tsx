@@ -1,6 +1,6 @@
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Children, Component, isValidElement, type ReactNode } from 'react';
+import { Children, Component, isValidElement, memo, type ReactNode } from 'react';
 import { CodeBlock, parseMeta } from './CodeBlock';
 import { GraphQLTry } from './GraphQLTry';
 import { Checkpoint, Quiz } from './Quiz';
@@ -179,7 +179,7 @@ const plainComponents = components(false);
 const lessonComponents = components(true);
 
 /** Safe by default. Only checked-in curriculum content may opt into interactive lesson fences. */
-export function Markdown({ text, authored = false }: { text: string; authored?: boolean }) {
+export const Markdown = memo(function Markdown({ text, authored = false }: { text: string; authored?: boolean }) {
   return (
     <div className="prose">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={authored ? lessonComponents : plainComponents}>
@@ -187,4 +187,4 @@ export function Markdown({ text, authored = false }: { text: string; authored?: 
       </ReactMarkdown>
     </div>
   );
-}
+});

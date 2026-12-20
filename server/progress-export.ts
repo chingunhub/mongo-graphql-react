@@ -4,7 +4,7 @@ import type { Curriculum, Item } from './content.js';
 import { ROOT } from './paths.js';
 import type { Progress } from './progress.js';
 
-function appVersion(root: string) {
+export function appVersion(root: string) {
   const file = join(root, 'installed.json');
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { version: string }).version : null;
 }

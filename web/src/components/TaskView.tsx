@@ -57,6 +57,7 @@ type Mode = 'brief' | 'code' | 'results';
 type Edits = { tabs: string[]; active: string; offsets: Record<string, { cursor: number; scroll: number }> };
 
 const KIND_LABEL = { drill: 'Drill', forge: 'Forge step', bughunt: 'Bug hunt' } as const;
+const editorSetup = { tabSize: 2 };
 
 function FileTree({
   files,
@@ -260,15 +261,17 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
           setSaveError(state.error);
         });
         const leave = beforeNavigate(() => draft.flush());
-        const unload = onUnloadFlush(() =>
-          draft.beacon((files, version) => {
-            navigator.sendBeacon(
-              savedUrl(itemUrl(itemKey, review) + '/save'),
-              new Blob([JSON.stringify(saveBody(files, version, review ? t.reviewCycle : false))], {
-                type: 'application/json',
-              }),
-            );
-          }),
+        const unload = onUnloadFlush(
+          () =>
+            draft.beacon((files, version) => {
+              navigator.sendBeacon(
+                savedUrl(itemUrl(itemKey, review) + '/save'),
+                new Blob([JSON.stringify(saveBody(files, version, review ? t.reviewCycle : false))], {
+                  type: 'application/json',
+                }),
+              );
+            }),
+          () => !draft.state().saved,
         );
         dispose = () => {
           leave();
@@ -304,6 +307,12 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
   }, [itemKey, review, revision]);
 
   const changeFiles = (next: Files) => draftRef.current?.edit(next);
+  // CodeMirror reconfigures when either basicSetup or onChange changes
+  // identity. Keep both stable during edits, and bind each view to its file.
+  const editActive = useCallback(
+    (value: string) => draftRef.current?.edit({ ...filesRef.current, [active]: value }),
+    [active],
+  );
 
   useEffect(() => {
     if (!recordKey || !active) return;
@@ -1062,8 +1071,8 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
                   extensions={extensions}
                   editable={!isRO}
                   readOnly={isRO}
-                  onChange={(v) => changeFiles({ ...filesRef.current, [active]: v })}
-                  basicSetup={{ tabSize: 2 }}
+                  onChange={editActive}
+                  basicSetup={editorSetup}
                   indentWithTab={false}
                 />
               )}

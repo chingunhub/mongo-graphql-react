@@ -11,6 +11,7 @@ import {
   canBuild,
   doctorCommand,
   isForgeUp,
+  isInstalled,
   loadPaths,
   mongoPlan,
   nodeIsNewEnough,
@@ -49,9 +50,12 @@ function fail(message) {
 
 async function waitFor(ready, seconds) {
   const deadline = Date.now() + seconds * 1000;
+  let interval = 40;
   while (Date.now() < deadline) {
     if (await ready()) return true;
-    await sleep(400);
+    await sleep(interval);
+    // Respond quickly to a normal start. Back off if a dependency is slow.
+    interval = Math.min(400, interval + 10);
   }
   return false;
 }
@@ -102,8 +106,8 @@ async function prepareMongo(paths) {
 }
 
 function buildUi() {
-  if (!uiIsStale()) return;
   const built = existsSync(join(ROOT, 'dist', 'web', 'index.html'));
+  if (built && (isInstalled() || !uiIsStale())) return;
   if (canBuild()) {
     const vite = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
     const args = [vite, 'build', '--config', 'web/vite.config.ts'];
@@ -116,7 +120,10 @@ function buildUi() {
 function startServer(paths, env) {
   const out = openSync(join(paths.DATA_DIR, 'server.log'), 'w');
   const err = openSync(join(paths.DATA_DIR, 'server.err.log'), 'w');
-  background(process.execPath, ['--import', 'tsx', 'server/main.ts'], {
+  const args = isInstalled() && existsSync(join(ROOT, 'dist', 'desktop.mjs'))
+    ? ['--enable-source-maps', 'dist/desktop.mjs']
+    : ['--import', 'tsx', 'server/main.ts'];
+  background(process.execPath, args, {
     cwd: ROOT,
     env,
     stdio: ['ignore', out, err],
@@ -153,7 +160,11 @@ if (!(await isForgeUp(paths.PORT))) {
   buildUi();
   const mongo = await prepareMongo(paths);
   const auto = !process.argv.includes('--no-open') || process.argv.includes('--stop-on-close');
-  startServer(paths, { ...process.env, ...mongo, FORGE_STOP_ON_CLOSE: auto ? '1' : '0' });
+  startServer(paths, {
+    ...process.env, ...mongo,
+    FORGE_LAUNCH_TIME: String(Math.round(performance.timeOrigin)),
+    FORGE_STOP_ON_CLOSE: auto ? '1' : '0',
+  });
   if (!(await waitFor(() => isForgeUp(paths.PORT), 40)))
     fail(`The Forge Academy server didn't start. See ${join(paths.DATA_DIR, 'server.err.log')}`);
 }

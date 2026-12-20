@@ -39,7 +39,7 @@ body { font-variant-numeric: tabular-nums; }
 .topbar .find-trigger kbd { margin-left: auto; color: var(--text-faint); font-size: 10.5px; }
 .topbar .menu summary { gap: 5px; }
 .topbar .menu summary .status-dot { width: 6px; height: 6px; }
-.topbar .menu-pop { padding: 18px; box-shadow: var(--lift); }
+.topbar .menu-pop { padding: 18px; box-shadow: var(--lift); max-height: calc(100dvh - var(--bar) - 12px); overflow: auto; }
 .topbar .menu-pop .btn { margin: 8px 4px 0 0; }
 .progress-pill { padding: 0 12px; border-inline: 1px solid var(--line); gap: 8px; font-size: 12px; }
 .progress-bar { width: clamp(58px,6vw,108px); height: 5px; }

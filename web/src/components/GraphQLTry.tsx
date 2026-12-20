@@ -1,10 +1,8 @@
-import { useState } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
-import { javascript } from '@codemirror/lang-javascript';
-import { oneDark } from '@codemirror/theme-one-dark';
+import { lazy, Suspense, useState } from 'react';
 import { referenceGraphQL } from '../api';
-import { useIsDark } from './useIsDark';
 import { CodeBlock } from './CodeBlock';
+
+const QueryEditor = lazy(() => import('./QueryEditor'));
 
 /**
  * A live GraphQL playground against the reference Taskforge API.
@@ -17,7 +15,6 @@ export function GraphQLTry({ source, target = 'reference' }: { source: string; t
   const [vars, setVars] = useState((v0 ?? '').trim());
   const [result, setResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const dark = useIsDark();
   const useDemoToken = tok?.trim() === 'demo';
 
   async function run() {
@@ -62,26 +59,16 @@ export function GraphQLTry({ source, target = 'reference' }: { source: string; t
               }
             }}
           >
-            <CodeMirror
-              value={query}
-              onChange={setQuery}
-              extensions={[javascript()]}
-              theme={dark ? oneDark : 'light'}
-              basicSetup={{ lineNumbers: false, foldGutter: false }}
-              minHeight="140px"
-            />
+            <Suspense fallback={<pre style={{ minHeight: 140 }}>{query}</pre>}>
+              <QueryEditor value={query} onChange={setQuery} minHeight="140px" />
+            </Suspense>
           </div>
           {(vars || v0 !== undefined) && (
             <div className="gqltry-vars">
               <div className="gqltry-vars-label">Variables (JSON)</div>
-              <CodeMirror
-                value={vars}
-                onChange={setVars}
-                extensions={[javascript()]}
-                theme={dark ? oneDark : 'light'}
-                basicSetup={{ lineNumbers: false, foldGutter: false }}
-                minHeight="40px"
-              />
+              <Suspense fallback={<pre style={{ minHeight: 40 }}>{vars}</pre>}>
+                <QueryEditor value={vars} onChange={setVars} minHeight="40px" />
+              </Suspense>
             </div>
           )}
         </div>

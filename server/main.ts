@@ -15,7 +15,7 @@ import { activeProfile, bindProfile, findProfile, ProfileError, scopedKey, scope
 import { mountProfiles } from './profile-routes.js';
 import { mountReviewWorkbench } from './review-workbench.js';
 import { createSaveOrder } from './save-order.js';
-import { exportProgress } from './progress-export.js';
+import { appVersion, exportProgress } from './progress-export.js';
 import { applyReview, restReview, reviewSession, type ReviewOutcome } from './review.js';
 import { grading, runJob, cleanupSandboxDbs, stopPrivateMongo, type Files } from './runner.js';
 import { mountPresence } from './presence.js';
@@ -39,7 +39,6 @@ import { workspaceFiles, workspaceStatus, relaydeskLaunch } from './workspaces.j
 import { relaydeskSource } from './relaydesk-source.js';
 import { finaleFiles, taskforgeLaunch, taskforgePassedRun, taskforgeSource } from './taskforge-source.js';
 import { exportRelaydesk } from './relaydesk-export.js';
-import { mountMentor } from './mentor/routes.js';
 import { emitActivity } from './mentor/activity.js';
 import {
   relaydeskInfo,
@@ -211,8 +210,10 @@ function itemSummary(item: Item) {
 
 // ---------- API ----------
 
+const launched = Number(process.env.FORGE_LAUNCH_TIME) || performance.timeOrigin;
+const desktop = { platform: process.platform, arch: process.arch, version: appVersion(ROOT), startupMs: 0 };
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, app: 'forge-academy', reference: serviceInfo('reference').status });
+  res.json({ ok: true, desktop, app: 'forge-academy', reference: serviceInfo('reference').status });
 });
 
 app.get('/api/curriculum', (_req, res) => {
@@ -593,9 +594,20 @@ app.post('/api/shutdown', (_req, res) => {
   setTimeout(() => shutdown(), 100);
 });
 
-// ---------- AI mentor (spike) ----------
+// ---------- AI mentor ----------
 
-mountMentor(app, { curriculum, taskFiles, readonlyPaths });
+// Start the SDKs and read remembered keys only on the first mentor request.
+// Simultaneous chat and voice requests share one router and one initialization.
+const mentor = express.Router();
+let mentorReady: Promise<void> | undefined;
+app.use('/api/mentor', async (_req, _res, next) => {
+  mentorReady ??= import('./mentor/routes.js').then(({ mountMentor }) =>
+    mountMentor(mentor, { curriculum, taskFiles, readonlyPaths }),
+  );
+  await mentorReady;
+  next();
+});
+app.use(mentor);
 
 app.use('/api', (error: Error, _req: Request, res: Response, _next: NextFunction) => {
   res.status(error instanceof ProfileError ? error.status : 500).json({ error: error.message });
@@ -616,6 +628,9 @@ async function mountWeb() {
   } else {
     const dist = join(ROOT, 'dist', 'web');
     if (!existsSync(dist)) console.warn('[forge] dist/web missing — run `npm run build`');
+    // Vite fingerprints assets. Revalidate the HTML so each upgrade points to
+    // the new filenames while repeat visits can reuse unchanged code and fonts.
+    app.use('/assets', express.static(join(dist, 'assets'), { maxAge: '1y', immutable: true, fallthrough: false }));
     app.use(express.static(dist));
     app.get(/^\/(?!api|preview|launch|reference|mine).*/, (_req, res) =>
       res.sendFile('index.html', { root: dist }),
@@ -639,6 +654,7 @@ getProgress(); // Validate or recover learner data before accepting requests.
 await cleanupSandboxDbs();
 await mountWeb();
 app.listen(PORT, '127.0.0.1', () => {
+  desktop.startupMs = Math.max(0, Math.round(Date.now() - launched));
   console.log(`[forge] Forge Academy on http://localhost:${PORT}${DEV ? ' (dev)' : ''}`);
 });
 const ref = referenceFiles();

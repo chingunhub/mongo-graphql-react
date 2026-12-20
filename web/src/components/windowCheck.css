@@ -1,0 +1,63 @@
+.scroll-check-prompt {
+  position: fixed;
+  top: calc(var(--bar, 58px) + 12px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 100;
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 20px;
+  background: var(--text);
+  color: var(--bg-elev);
+  width: max-content;
+  max-width: 94vw;
+}
+.window-check {
+  width: min(435px, 94vw);
+  padding: clamp(16px, 4vw, 26px);
+  background: var(--bg-elev);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.window-check::backdrop {
+  background: #08192670;
+}
+.window-check h2 {
+  margin: 0;
+  font: 650 22px/1.25 var(--font-display);
+}
+.window-check p {
+  margin: 10px 0 16px;
+  color: var(--text-dim);
+}
+.window-check dl {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.window-check dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  gap: 10px;
+}
+.window-check dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.window-check-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.window-check-actions .primary {
+  margin-left: auto;
+}

@@ -58,7 +58,11 @@ npm ci
 npm run app
 ```
 
-The first launch builds the interface, which takes about 20 seconds. After that the course opens in a couple of seconds, in its own window. The shortcut and `npm run app` open [Forge Academy](http://127.0.0.1:22481). Close the last course window to save and stop the server and its project previews. You have about eight seconds to reload or change profiles. Grading can finish first. **API → Quit server** stops the whole app right away.
+The installer includes a built copy of the app. A source checkout builds the interface on first launch. The shortcut and `npm run app` open [Forge Academy](http://127.0.0.1:22481).
+
+On a Mac, **⌘W** closes the course tab or window. Once your work is saved, ordinary reading and editing can close without a warning. After the last window closes, Forge allows about eight seconds for a reload or profile change, lets grading finish, then stops the server and its project previews. **API → Stop Forge Academy** stops the app for all open windows.
+
+If the window feels slow, choose **API → Check scrolling** on a long page. Scroll up and down for five seconds. The report identifies the browser, server architecture, startup time and gaps between frames. It stays on this device. **Copy results** copies the numbers without your code, chats or profile.
 
 To leave the server running without a window, use `npm run app -- --no-open`. Stop it with `npm run app -- stop`. The default ports are 22481 for the course, 22482–22483 for Taskforge, 22484–22485 for Relaydesk and 22486 for the installed copy's private MongoDB. The launcher leaves your system MongoDB running.
 

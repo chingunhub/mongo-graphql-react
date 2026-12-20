@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type CurriculumData, type ItemSummary, type ModuleSummary } from './api';
 import { flushEditors, usePath, onLinkClick } from './router';
 import { Sidebar } from './components/Sidebar';
 import { Home } from './components/Home';
-import { LessonView } from './components/LessonView';
-import { TaskView } from './components/TaskView';
-import { TaskforgePage } from './components/TaskforgePage';
-import { RelaydeskPage } from './components/RelaydeskPage';
+import { Feature } from './components/Feature';
+import WindowCheck from './components/WindowCheck';
 import { UpdateNotice } from './components/UpdateNotice';
 import { stageProgress } from './components/moduleProgress';
 import { useReferenceStatus } from './components/useReference';
@@ -18,12 +16,19 @@ import { useMentorDesk } from './components/MentorDesk';
 import { say, useNarrow } from './components/Workbench';
 import { Finder } from './components/Finder';
 import { ProfileButton, Profiles } from './components/Profiles';
-import { courseUrl, enterProfile, pinProfile, profileId } from './profile';
+import { courseUrl, enterProfile, pinProfile, profileId, profileWarning } from './profile';
 import { ORIGINAL } from '../../shared/profiles';
-import { PanelLeft, Search, Sun, Moon, SunMoon, Activity, RotateCcw, Power } from 'lucide-react';
+import { PanelLeft, Search, Sun, Moon, SunMoon, Activity, RotateCcw, Power, Gauge } from 'lucide-react';
 
 import { CurriculumContext, type CurriculumState } from './curriculum';
 export { CurriculumContext } from './curriculum';
+
+// The desktop always starts at Home. Only parse the workbench, lesson
+// renderers or project explorers when the learner opens that screen.
+const LessonView = lazy(() => import('./components/LessonView').then((m) => ({ default: m.LessonView })));
+const TaskView = lazy(() => import('./components/TaskView').then((m) => ({ default: m.TaskView })));
+const TaskforgePage = lazy(() => import('./components/TaskforgePage').then((m) => ({ default: m.TaskforgePage })));
+const RelaydeskPage = lazy(() => import('./components/RelaydeskPage').then((m) => ({ default: m.RelaydeskPage })));
 
 function useTheme() {
   const [theme, setTheme] = useState<string>(() => {
@@ -47,6 +52,7 @@ function useTheme() {
 }
 
 export function App() {
+  const [checking, checkWindow] = useState(false);
   const [data, setData] = useState<CurriculumData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const path = usePath();
@@ -93,8 +99,10 @@ export function App() {
       if ((next.profile?.id ?? ORIGINAL) !== profileId) throw Error('This save profile is unavailable.');
       pinProfile();
       setLanguage(next.settings.language ?? 'en');
-      setData(next);
-      setError(null);
+      startTransition(() => {
+        setData(next);
+        setError(null);
+      });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -248,7 +256,7 @@ export function App() {
             Relaydesk
           </a>
           <details className="menu">
-            <summary className="icon-btn" title={`Reference API (used by live examples): ${ref.status}`}>
+            <summary className="icon-btn" aria-label="App tools" title={`App tools · Reference API ${ref.status}`}>
               <Activity size={16} />
               <span className={'status-dot ' + ref.status} />
               <span className="api-label">API</span>
@@ -257,6 +265,16 @@ export function App() {
               <p>
                 The reference Taskforge API powers live examples and previews for all profiles. Status: <b>{ref.status}</b>.
               </p>
+              <button
+                className="btn small"
+                disabled={checking}
+                onClick={(e) => {
+                  e.currentTarget.closest('details')!.open = false;
+                  checkWindow(true);
+                }}
+              >
+                <Gauge size={14} /> Check scrolling
+              </button>
               <button
                 className="btn small"
                 onClick={async () => {
@@ -275,12 +293,9 @@ export function App() {
               <button
                 className="btn small"
                 onClick={async () => {
-                  if (
-                    !confirm(
-                      'Stop the Forge Academy server? Your progress is saved. Open the app again from the desktop shortcut.',
-                    )
-                  )
-                    return;
+                  const warning = profileWarning();
+                  const message = 'Save and stop Forge Academy for all open windows? You can reopen it from the desktop icon.';
+                  if (!confirm(warning ? warning + '\n\n' + message : message)) return;
                   try {
                     await flushEditors();
                   } catch {
@@ -292,12 +307,12 @@ export function App() {
                     return;
                   }
                   allowUnload();
-                  document.body.innerHTML =
-                    '<p style="font-family:system-ui;padding:40px">Forge Academy server stopped. You can close this window.</p>';
+                  window.dispatchEvent(new Event('forge:stopped'));
                 }}
               >
-                <Power size={14} /> Quit server
+                <Power size={14} /> Stop Forge Academy
               </button>
+              {navigator.platform.startsWith('Mac') && <p>Press ⌘W to close just this tab or window.</p>}
             </div>
           </details>
           {data && (
@@ -355,9 +370,19 @@ export function App() {
               {data.progressRecovery}
             </div>
           )}
-          {data && page}
+          <Feature name={say('this page', 'энэ хуудас')} path={path}>
+            {data && page}
+          </Feature>
         </main>
         {mentor.body}
+        {checking && (
+          <WindowCheck
+            dismiss={() => {
+              checkWindow(false);
+              document.querySelector<HTMLElement>('[aria-label="App tools"]')?.focus();
+            }}
+          />
+        )}
       </div>
     </CurriculumContext.Provider>
   );
