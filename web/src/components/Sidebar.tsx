@@ -3,6 +3,7 @@ import { partColor, useCurriculum } from '../curriculum';
 import { api, type ItemSummary, type ModuleSummary } from '../api';
 import { currentLanguage, t } from '../i18n';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 import { allowUnload } from '../unloadGuard';
 import { languages, type Language } from '../../../shared/languages';
 import { isDone, stageProgress } from './moduleProgress';
@@ -71,7 +72,7 @@ function ModuleBlock({ mod, path }: { mod: ModuleSummary; path: string }) {
             return (
               <li key={item.key}>
                 <a
-                  href={href}
+                  href={courseUrl(href)}
                   aria-current={active ? 'page' : undefined}
                   onClick={onLinkClick}
                   className={(active ? 'active ' : '') + (item.locked ? 'locked' : '')}
@@ -141,10 +142,10 @@ export function Sidebar({ path, visible = true }: { path: string; visible?: bool
   return (
     <nav className="sidebar" id="course-list">
       <div className="project-shortcuts">
-        <a href="/taskforge" onClick={onLinkClick}>
+        <a href={courseUrl('/taskforge')} onClick={onLinkClick}>
           Taskforge
         </a>
-        <a href="/relaydesk" onClick={onLinkClick}>
+        <a href={courseUrl('/relaydesk')} onClick={onLinkClick}>
           Relaydesk
         </a>
       </div>

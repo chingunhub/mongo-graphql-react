@@ -54,7 +54,8 @@ const { mountMentor } = await import('../server/mentor/routes');
 const { openaiProvider } = await import('../server/mentor/providers/openai');
 const { emitActivity } = await import('../server/mentor/activity');
 const { loadCurriculum, taskStart } = await import('../server/content');
-const { flush } = await import('../server/progress');
+const { flushAll, freshProfile } = await import('../server/progress');
+const { bindProfile, withProfile } = await import('../server/profiles');
 const { loadThread, writeThread } = await import('../server/mentor/threads');
 const cur = loadCurriculum();
 const a = cur.byKey.get('m01/f1-user-model')!,
@@ -116,6 +117,7 @@ const fake: Connection = {
 openaiProvider.connect = () => fake;
 const app = express();
 app.use(express.json());
+bindProfile(app);
 mountMentor(app, {
   curriculum: () => cur,
   taskFiles: (task) => taskStart(cur, task),
@@ -146,7 +148,7 @@ const chat = (key: string, view?: unknown) =>
 const event = (type: string, rest: Record<string, unknown> = {}) => sideband.emit('event', { type, ...rest });
 test.after(async () => {
   event('session.closed');
-  flush();
+  flushAll();
   server.closeAllConnections();
   await new Promise<void>((r) => server.close(() => r()));
   rmSync(directory, { recursive: true, force: true });
@@ -167,6 +169,18 @@ test('voice navigation refreshes full backend context even when both tasks have 
     nudges: false,
   });
   const { id, voiceModel } = JSON.parse(started);
+  // An open call must ignore another profile reading the same project.
+  const sibling = freshProfile('Other learner');
+  const root = origin + '/p/' + sibling.id + '/api/mentor/';
+  const messages = (url: string) =>
+    fetch(url + 'thread?provider=openai&item=' + a.key, { headers: { origin } }).then((r) => r.json());
+  assert.deepEqual((await messages(root)).messages, []);
+  assert.equal((await fetch(root + 'voice/session?id=' + id, { headers: { origin } })).status, 404);
+  const n = sent.length;
+  withProfile(sibling, () => emitActivity({ type: 'open', item: b }));
+  assert.equal(sent.length, n);
+  assert.ok((await fetch(root + 'threads', {method: 'DELETE', headers: {origin}})).ok);
+  assert.ok((await messages(origin + '/api/mentor/')).messages.length > 0);
   assert.equal(configs[0].session.model, 'gpt-live-1.2');
   assert.equal(voiceModel, configs[0].session.model);
   assert.equal(configs[0].transport.type, 'webrtc');

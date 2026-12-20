@@ -9,12 +9,14 @@ import {
   Layers,
   Map,
   Network,
+  Plus,
   Waypoints,
 } from 'lucide-react';
 import type { CurriculumData, ModuleSummary } from '../api';
 import { useCurriculum } from '../curriculum';
 import { currentLanguage, t } from '../i18n';
 import { onLinkClick } from '../router';
+import { courseUrl, savedUrl } from '../profile';
 import { bookmarkKey, suggested, type Bookmark } from '../study';
 import { KindIcon, isDone, Ring } from './Sidebar';
 import { stageProgress } from './moduleProgress';
@@ -62,7 +64,7 @@ function PathRow({
             <a
               key={item.key}
               className={current === item.key ? 'recommended' : ''}
-              href={'/learn/' + item.key}
+              href={courseUrl('/learn/' + item.key)}
               onClick={onLinkClick}
             >
               <KindIcon item={item} />
@@ -98,7 +100,7 @@ function CoursePath({ data }: { data: CurriculumData }) {
     <section className="course-path">
       <div className="path-top">
         <h2>{say('Your path', 'Суралцах зам')}</h2>
-        <a href={'/' + project} onClick={onLinkClick}>
+        <a href={courseUrl('/' + project)} onClick={onLinkClick}>
           {number === 3 ? 'Relaydesk' : 'Taskforge'} <ArrowUpRight size={15} />
         </a>
       </div>
@@ -160,7 +162,7 @@ function CoursePath({ data }: { data: CurriculumData }) {
   );
 }
 
-export function Home() {
+export function Home({ startFresh }: { startFresh: () => void }) {
   const { data, refresh } = useCurriculum();
   const [map, changeMap] = useState<'stack' | 'project' | null>(null);
   useEffect(() => {
@@ -206,7 +208,7 @@ export function Home() {
           </p>
           {current && (
             <div className="resume-row">
-              <a className="btn primary" onClick={onLinkClick} href={'/learn/' + current.key}>
+              <a className="btn primary" onClick={onLinkClick} href={courseUrl('/learn/' + current.key)}>
                 {fresh
                   ? say('Start learning', 'Эхлэх')
                   : finished
@@ -214,6 +216,9 @@ export function Home() {
                     : say('Continue', 'Үргэлжлүүлэх')}{' '}
                 <ArrowRight size={18} />
               </a>
+              <button type="button" className="icon-btn start-fresh" aria-haspopup="dialog" onClick={startFresh}>
+                <Plus size={17} />{say('Start fresh','Шинээр эхлэх')}
+              </button>
               {current.minutes && (
                 <span>
                   <Clock3 size={15} />
@@ -234,7 +239,7 @@ export function Home() {
             </div>
           )}
           {!fresh && recent && recent.key !== current?.key && !recent.locked && (
-            <a className="resume-fine" href={'/learn/' + recent.key} onClick={onLinkClick}>
+            <a className="resume-fine" href={courseUrl('/learn/' + recent.key)} onClick={onLinkClick}>
               {t('home.back', { title: recent.title })}
             </a>
           )}
@@ -257,7 +262,7 @@ export function Home() {
             {t('home.build')}
             <ChevronDown size={15} />
           </button>
-          <a href="/relaydesk" onClick={onLinkClick}>
+          <a href={courseUrl('/relaydesk')} onClick={onLinkClick}>
             <Network size={18} />
             Relaydesk <ArrowUpRight size={15} />
           </a>
@@ -272,14 +277,14 @@ export function Home() {
           <div className="map-reader">
             <p>{t('home.buildNote')}</p>
             <ForgeMap />
-            <a href="/taskforge" onClick={onLinkClick}>
+            <a href={courseUrl('/taskforge')} onClick={onLinkClick}>
               <Map size={15} /> {t('home.openProject')}
             </a>
           </div>
         )}
       </section>
       <div className="progress-export">
-        <a className="btn" href="/api/progress/export" download>
+        <a className="btn" href={savedUrl('/api/progress/export')} download>
           <Download size={16} />
           {t('progress.export')}
         </a>

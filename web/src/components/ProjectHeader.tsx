@@ -1,5 +1,6 @@
 import { ArrowUpRight, FolderOpen, GitBranch, ListChecks, Play } from 'lucide-react';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 import { say } from './Workbench';
 
 export type ProjectTab = 'map' | 'files' | 'path' | 'run';
@@ -44,7 +45,7 @@ export function ProjectHeader({
                 )}
           </p>
         </div>
-        <a href={second ? '/taskforge' : '/relaydesk'} onClick={onLinkClick}>
+        <a href={courseUrl(second ? '/taskforge' : '/relaydesk')} onClick={onLinkClick}>
           {second ? 'Taskforge' : 'Relaydesk'} <ArrowUpRight size={15} />
         </a>
       </header>

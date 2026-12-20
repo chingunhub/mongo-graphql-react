@@ -10,12 +10,16 @@ import {
   type TaskItem,
   type Item,
 } from './content.js';
-import { getProgress, itemProgress, peekItem, saveProgress, flush, solutionAvailable, progressRecovery } from './progress.js';
+import { getProgress, itemProgress, peekItem, saveProgress, flush, flushAll, solutionAvailable, progressRecovery } from './progress.js';
+import { activeProfile, bindProfile, findProfile, ProfileError, scopedKey, scopedUrl } from './profiles.js';
+import { mountProfiles } from './profile-routes.js';
 import { mountReviewWorkbench } from './review-workbench.js';
 import { createSaveOrder } from './save-order.js';
 import { exportProgress } from './progress-export.js';
 import { applyReview, restReview, reviewSession, type ReviewOutcome } from './review.js';
-import { runJob, cleanupSandboxDbs, stopPrivateMongo, type Files } from './runner.js';
+import { grading, runJob, cleanupSandboxDbs, stopPrivateMongo, type Files } from './runner.js';
+import { mountPresence } from './presence.js';
+import { mountPreviousBrowser } from './previous-browser.js';
 import { updateStatus } from './update.js';
 import {
   startService,
@@ -55,8 +59,12 @@ function curriculum() {
 }
 
 const app = express();
+mountPresence(app, process.env.FORGE_STOP_ON_CLOSE === '1', shutdown, grading);
+mountPreviousBrowser(app);
 const orderedSave = createSaveOrder();
 app.use(express.json({ limit: '5mb' }));
+bindProfile(app);
+mountProfiles(app, () => views.get('en')!);
 
 // ---------- helpers ----------
 
@@ -204,7 +212,7 @@ function itemSummary(item: Item) {
 // ---------- API ----------
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, reference: serviceInfo('reference').status });
+  res.json({ ok: true, app: 'forge-academy', reference: serviceInfo('reference').status });
 });
 
 app.get('/api/curriculum', (_req, res) => {
@@ -221,6 +229,7 @@ app.get('/api/curriculum', (_req, res) => {
       items: m.items.map(itemSummary),
     })),
     lastVisited: p.lastVisited,
+    profile: findProfile(activeProfile().id),
     settings: p.settings,
     progressRecovery: progressRecovery(),
   });
@@ -272,7 +281,7 @@ app.post('/api/items/:mod/:item/complete', (req, res) => {
 app.post('/api/items/:mod/:item/save', (req, res) => {
   const task = asTask(req, res);
   if (!task) return;
-  orderedSave(task.key, req.body.version, () => {
+  orderedSave(scopedKey(task.key), req.body.version, () => {
     saveFiles(task, req.body.files ?? {});
     flush();
     emitActivity({ type: 'save', item: task, files: req.body.files ?? {} });
@@ -379,7 +388,7 @@ app.post('/api/items/:mod/:item/preview', async (req, res) => {
   if (!task.preview) return void res.status(400).json({ error: 'This task has no preview' });
   const files = executionFiles(task, req.body);
   const out = await buildBrowserBundle(task.key, files, task.preview);
-  res.json({ ...out, url: `/preview/${task.key}/?t=${Date.now()}` });
+  res.json({ ...out, url: scopedUrl(`/preview/${task.key}/?t=${Date.now()}`) });
 });
 
 app.get('/preview/:mod/:item/', (req, res) => {
@@ -579,6 +588,7 @@ app.get('/api/update', async (_req, res) => {
 });
 
 app.post('/api/shutdown', (_req, res) => {
+  flushAll();
   res.json({ ok: true });
   setTimeout(() => shutdown(), 100);
 });
@@ -588,7 +598,7 @@ app.post('/api/shutdown', (_req, res) => {
 mountMentor(app, { curriculum, taskFiles, readonlyPaths });
 
 app.use('/api', (error: Error, _req: Request, res: Response, _next: NextFunction) => {
-  res.status(500).json({ error: error.message });
+  res.status(error instanceof ProfileError ? error.status : 500).json({ error: error.message });
 });
 
 // ---------- web UI ----------
@@ -613,10 +623,12 @@ async function mountWeb() {
   }
 }
 
+let stopping = false;
 async function shutdown() {
-  flush();
-  stopAll();
-  await stopRelaydesks();
+  if (stopping) return;
+  flushAll();
+  stopping = true;
+  await Promise.all([stopAll(), stopRelaydesks()]);
   await stopPrivateMongo();
   process.exit(0);
 }

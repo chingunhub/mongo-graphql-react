@@ -22,6 +22,7 @@ import {
   type StepKind,
 } from './providers/types.js';
 import { loadThread, removeAllThreads, removeThread, writeThread, type DisplayMessage } from './threads.js';
+import { activeProfile } from '../profiles.js';
 import { runTool, toolSpecs, type MentorDeps } from './tools.js';
 import { mountVoice } from './voice.js';
 
@@ -64,7 +65,7 @@ interface KeyState {
 // Keys live only in this map (and the key store when the learner asks). Never logged or sent to the browser.
 const keys = new Map<ProviderId, KeyState>();
 const threads = new Map<string, Thread>();
-const threadId = (provider: ProviderId, scope: string) => `${provider}:${scope}`;
+const threadId = (provider: ProviderId, scope: string) => `${activeProfile().id}:${provider}:${scope}`;
 
 /** Forge steps share one thread per project, so the mentor remembers the earlier steps. */
 const scopeOf = (item: Item) => (item.kind !== 'lesson' && item.workspace ? `project-${item.workspace}` : item.key);
@@ -319,8 +320,9 @@ export function mountMentor(app: Express, deps: MentorDeps) {
   });
 
   app.delete('/api/mentor/threads', (_req, res) => {
-    if ([...threads.values()].some((t) => t.busy)) return fail(res, 409, mentorError('stillAnswering', 'Still answering the last message.'));
-    threads.clear();
+    const ids = [...threads.keys()].filter((id) => id.startsWith(activeProfile().id + ':'));
+    if (ids.some((id) => threads.get(id)?.busy)) return fail(res, 409, mentorError('stillAnswering', 'Still answering the last message.'));
+    for (const id of ids) threads.delete(id);
     try {
       removeAllThreads();
     } catch (e) {

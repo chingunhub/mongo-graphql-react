@@ -25,9 +25,9 @@ test('a checkout with no private mongod keeps using the system MongoDB', () => {
 test('a private mongod takes a port of its own, separate for a worktree', () => {
   const main = mongoPlan({ env: {}, exists: () => true, platform: 'darwin', root: '/app' });
   assert.equal(main.kind, 'private');
-  assert.equal(main.uri, 'mongodb://127.0.0.1:4527');
+  assert.equal(main.uri, 'mongodb://127.0.0.1:22486');
   assert.equal(main.binary, join('/app', 'runtime', 'mongodb', 'bin', 'mongod'));
-  assert.equal(mongoPlan({ env: {}, exists: () => true, isWorktree: true }).port, 4537);
+  assert.equal(mongoPlan({ env: {}, exists: () => true, isWorktree: true }).port, 22496);
   assert.equal(mongoPlan({ env: {}, exists: () => true, platform: 'win32', root: '/app' }).binary?.endsWith('mongod.exe'), true);
 });
 

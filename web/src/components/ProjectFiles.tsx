@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ProjectFile } from '../api';
 import { CodeBlock } from './CodeBlock';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 
 type Kind = 'mine' | 'reference';
 
@@ -201,7 +202,7 @@ export function ProjectFiles({
               </header>
               {info.purpose && <p className="section-sub">{info.purpose}</p>}
               {info.step && (
-                <a className="btn small" href={'/learn/' + info.step} onClick={onLinkClick}>
+                <a className="btn small" href={courseUrl('/learn/' + info.step)} onClick={onLinkClick}>
                   {ownerLabel}
                 </a>
               )}

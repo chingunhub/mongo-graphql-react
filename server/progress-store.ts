@@ -95,7 +95,7 @@ export function parseProgress(text: string): Progress {
 }
 
 /** A store owns one directory. Tests instantiate it with temporary directories, never learner data. */
-export function createProgressStore(directory: string) {
+export function createProgressStore(directory: string, requireExisting = false) {
   const file = join(directory, 'progress.json');
   const backup = (n: number) => file + '.backup-' + n;
   let cache: Progress | null = null;
@@ -144,7 +144,7 @@ export function createProgressStore(directory: string) {
       console.warn('[progress] ' + recovery);
       return (cache = restored);
     }
-    if (damaged || candidates.some((candidate) => existsSync(candidate))) {
+    if (requireExisting || damaged || candidates.some((candidate) => existsSync(candidate))) {
       throw new Error(
         'Could not read ' +
           file +

@@ -4,6 +4,7 @@ import { getProgress, saveProgress, flush, solutionAvailable, type Progress, typ
 import { applyReview, reviewPool } from './review.js';
 import { runJob, type Files, type RunOutput } from './runner.js';
 import { createSaveOrder } from './save-order.js';
+import { scopedKey, scopedUrl } from './profiles.js';
 import { buildBrowserBundle, getBundle, previewHtml } from './services.js';
 
 export function reviewAttempt(cur: Curriculum, p: Progress, task: TaskItem, now = new Date()): ReviewAttempt {
@@ -132,7 +133,7 @@ export function mountReviewWorkbench(app: Express, deps: Dependencies) {
   app.post(prefix + '/save', (req, res) => {
     const at = target(req, res);
     if (!at) return;
-    ordered(at.task.key + ':' + at.attempt.cycle, req.body.version, () => {
+    ordered(scopedKey(at.task.key + ':' + at.attempt.cycle), req.body.version, () => {
       at.attempt.files = snapshot(at.task, at.attempt, req.body.files);
       save();
     });
@@ -199,7 +200,7 @@ export function mountReviewWorkbench(app: Express, deps: Dependencies) {
     );
     res.json({
       ...out,
-      url: '/preview/review/' + at.task.key + '/?t=' + Date.now(),
+      url: scopedUrl('/preview/review/' + at.task.key + '/?t=' + Date.now()),
     });
   });
   app.get('/preview/review/:mod/:item/', (req, res) =>

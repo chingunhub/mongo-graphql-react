@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Milestone as MilestoneInfo } from '../../../shared/stages';
 import type { ItemSummary } from '../api';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 
 /** The end of a stage. It shows on top of the task that got there, with the sparks from Celebrate. */
 export function Milestone({
@@ -36,11 +37,11 @@ export function Milestone({
         <h2 id="milestone-title">{milestone.title}</h2>
         <p>{milestone.body}</p>
         <div className="milestone-actions">
-          <a ref={primary} className="btn primary" href={milestone.link.href} onClick={onLinkClick}>
+          <a ref={primary} className="btn primary" href={courseUrl(milestone.link.href)} onClick={onLinkClick}>
             {milestone.link.label}
           </a>
           {next && (
-            <a className="btn" href={`/learn/${next.key}`} onClick={onLinkClick}>
+            <a className="btn" href={courseUrl(`/learn/${next.key}`)} onClick={onLinkClick}>
               Next: {next.title} →
             </a>
           )}

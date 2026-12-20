@@ -5,6 +5,8 @@ import { Mic, MicOff, PhoneOff, Settings2 } from 'lucide-react';
 import { hasString, t, type StringKey } from '../i18n';
 import { Markdown } from './Markdown';
 import { prepareTutorView, tutorView } from '../tutorView';
+import { savedUrl, onProfileLeave } from '../profile';
+import { say } from './Workbench';
 import { addDelta, cleanSpeech, type SpokenTurn } from '../../../shared/transcript';
 
 type ProviderId = 'anthropic' | 'openai';
@@ -152,7 +154,7 @@ function errorText(e: ServerError, fallback = '') {
 }
 
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(savedUrl(url), {
     ...init,
     headers: init?.body ? { 'content-type': 'application/json' } : undefined,
   });
@@ -415,6 +417,14 @@ export function MentorPanel({
   /** The Nudges switch: on, the mentor may speak up when the learner seems stuck. */
   const [nudgesOn, setNudgesOn] = useState(() => stored('forge-mentor-nudges') !== 'off');
   const locked = busy || inCall;
+  useEffect(() => onProfileLeave(() => {
+    const warnings: string[] = [];
+    if (inCall) warnings.push(say('This will end the voice call.', 'Яриа дуусна.'));
+    if (busy) warnings.push(say('The mentor is still replying.', 'Ментор хариулж байна.'));
+    if (draft.trim() || [...unsent.current].some(([key, text]) => key !== item?.key && text.trim()))
+      warnings.push(say('Unsent mentor messages will be lost.', 'Илгээгээгүй мессежүүд устах болно.'));
+    return warnings.join('\n');
+  }), [busy, inCall, draft, item?.key]);
   useEffect(() => {
     onLive(inCall);
   }, [inCall, onLive]);
@@ -619,7 +629,7 @@ export function MentorPanel({
     abortRef.current = ctl;
     try {
       const view = await prepareTutorView(item.key);
-      const res = await fetch('/api/mentor/chat', {
+      const res = await fetch(savedUrl('/api/mentor/chat'), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ itemKey: item.key, message, effort: chosenEffort, provider: provider.id, model, view }),
@@ -919,7 +929,7 @@ export function MentorPanel({
       const id = rtc.current?.id;
       hangUp();
       if (id)
-        void fetch('/api/mentor/voice/end', {
+        void fetch(savedUrl('/api/mentor/voice/end'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ id }),
@@ -935,7 +945,7 @@ export function MentorPanel({
       hangUp();
       setCall((c) => (c && c.phase !== 'ended' ? { ...c, phase: 'ended' } : c));
       if (id)
-        navigator.sendBeacon('/api/mentor/voice/end', new Blob([JSON.stringify({ id })], { type: 'application/json' }));
+        navigator.sendBeacon(savedUrl('/api/mentor/voice/end'), new Blob([JSON.stringify({ id })], { type: 'application/json' }));
     };
     window.addEventListener('pagehide', bye);
     return () => window.removeEventListener('pagehide', bye);

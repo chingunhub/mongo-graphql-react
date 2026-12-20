@@ -6,7 +6,9 @@ import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as esbuild from 'esbuild';
 import { guardFile, LOOP_GUARD_RUNTIME } from './loop-guard.js';
-import { ROOT, MONGO_BASE, REFERENCE_PORT, LAUNCH_PORT, CONTENT_DIR, databaseName } from './paths.js';
+import { ROOT, MONGO_BASE, REFERENCE_PORT, LAUNCH_PORT, CONTENT_DIR } from './paths.js';
+import { projectDatabase, projectKey, readyPort } from './profile-projects.js';
+import { scopedKey, scopedUrl } from './profiles.js';
 import { bundleNode, writeTree, type Files } from './runner.js';
 import { readFileSync, existsSync } from 'node:fs';
 
@@ -19,13 +21,19 @@ interface Svc {
   boot?: Promise<{ status: Svc['status']; port: number; log: string[] }>;
 }
 
-const services: Record<string, Svc> = {
-  reference: { name: 'reference', port: REFERENCE_PORT, proc: null, status: 'stopped', log: [] },
-  mine: { name: 'mine', port: LAUNCH_PORT, proc: null, status: 'stopped', log: [] },
-};
+const services = new Map<string, Svc>();
+function service(name: 'reference' | 'mine') {
+  const key = projectKey(name);
+  const existing = services.get(key);
+  if (existing) return existing;
+  const port = name === 'reference' ? REFERENCE_PORT : key === name ? LAUNCH_PORT : 0;
+  const child: Svc = { name: key, port, proc: null, status: 'stopped', log: [] };
+  services.set(key, child);
+  return child;
+}
 
 export function serviceInfo(name: 'reference' | 'mine') {
-  const s = services[name];
+  const s = service(name);
   return { status: s.status, port: s.port, log: s.log.slice(-80) };
 }
 
@@ -38,7 +46,11 @@ async function waitForReady(svc: Svc, proc: ChildProcess, ms = 45000) {
   const until = Date.now() + ms;
   while (Date.now() < until) {
     if (svc.proc !== proc) return false; // exited or replaced
-    if (svc.log.some((l) => l.includes('[boot] ready'))) return true;
+    const line = svc.log.find((l) => l.startsWith('[boot] ready '));
+    if (line) {
+      if (!svc.port) svc.port = readyPort(line, '[boot] ready ') ?? 0;
+      return !!svc.port;
+    }
     await new Promise((r) => setTimeout(r, 150));
   }
   return false;
@@ -52,9 +64,9 @@ export async function startService(
   name: 'reference' | 'mine', files: Files, dbName: string, reseed: boolean,
   stage?: { auth: boolean },
 ) {
-  const svc = services[name];
+  const svc = service(name);
   // Opening the sample project while the course is loading shares the same seed.
-  if (name === 'reference' && svc.boot) return svc.boot;
+  if (svc.boot) return svc.boot;
   const boot = startChild(name, files, dbName, reseed, stage).catch((error: Error) => {
     svc.status = 'crashed';
     svc.log.push('Could not start server: ' + error.message);
@@ -72,11 +84,12 @@ async function startChild(
   reseed: boolean,
   stage?: { auth: boolean },
 ) {
-  const svc = services[name];
+  const svc = service(name);
   await stopService(name);
+  if (svc.name !== name) svc.port = 0;
   svc.status = 'starting';
   svc.log = [];
-  const dir = join(ROOT, '.runs', `svc-${name}`);
+  const dir = join(ROOT, '.runs', `svc-${svc.name}`);
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
   const boot: Files = {
@@ -103,7 +116,7 @@ async function startChild(
     env: {
       ...process.env,
       PORT: String(svc.port),
-      MONGO_URI: `${MONGO_BASE}/${databaseName(dbName)}`,
+      MONGO_URI: `${MONGO_BASE}/${projectDatabase(name, dbName)}`,
       RESEED: reseed ? '1' : '',
       TOKEN_SECRET: 'forge-academy-local-secret',
     },
@@ -142,25 +155,33 @@ async function startChild(
 }
 
 export async function stopService(name: 'reference' | 'mine') {
-  const svc = services[name];
+  await stopChild(service(name));
+}
+async function stopChild(svc: Svc) {
   const proc = svc.proc;
   if (!proc) return;
   svc.proc = null;
   svc.status = 'stopped';
   await new Promise<void>((resolve) => {
-    proc.once('exit', () => resolve());
+    const timer = setTimeout(() => {
+      proc.kill('SIGKILL');
+      resolve();
+    }, 2500);
+    proc.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
     proc.kill();
-    setTimeout(resolve, 2000);
   });
 }
 
-export function stopAll() {
-  for (const s of Object.values(services)) s.proc?.kill();
+export async function stopAll() {
+  await Promise.all([...services.values()].map(stopChild));
 }
 
 /** Forward a GraphQL request to a running child service. */
 export async function proxyGraphQL(name: 'reference' | 'mine', body: unknown, auth?: string) {
-  const svc = services[name];
+  const svc = service(name);
   // Wait before sending the request once. A mutation must never be retried on a
   // network error because the first attempt could have committed successfully.
   if (name === 'reference' && svc.boot) {
@@ -189,6 +210,7 @@ export async function proxyGraphQL(name: 'reference' | 'mine', body: unknown, au
 // ---------- browser bundles (previews and the launched web app) ----------
 
 const bundles = new Map<string, { js: string; css: string }>();
+const bundleKey = (key: string) => key === 'reference-app' ? key : scopedKey(key);
 
 /**
  * Every loop in the files being bundled gets a check, so a loop that never ends is stopped with a
@@ -208,10 +230,15 @@ const loopGuardPlugin: esbuild.Plugin = {
 };
 
 export async function buildBrowserBundle(key: string, files: Files, entry: string) {
-  const dir = join(ROOT, '.runs', 'web-' + key.replace(/[^a-z0-9-]/gi, '_'));
+  const dir = join(ROOT, '.runs', 'web-' + bundleKey(key).replace(/[^a-z0-9-]/gi, '_'));
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
-  await writeTree(dir, files);
+  // Only the supplied Taskforge launch entry needs an absolute API path.
+  // Previews continue to use the shared lesson demo.
+  const launch = key === 'launch' && files[entry] !== undefined
+    ? { ...files, [entry]: files[entry].replaceAll('/mine/graphql', scopedUrl('/mine/graphql')) }
+    : files;
+  await writeTree(dir, launch);
   try {
     const result = await esbuild.build({
       absWorkingDir: dir,
@@ -231,7 +258,7 @@ export async function buildBrowserBundle(key: string, files: Files, entry: strin
     });
     const js = result.outputFiles.find((f) => f.path.endsWith('.js'))?.text ?? '';
     const css = result.outputFiles.find((f) => f.path.endsWith('.css'))?.text ?? '';
-    bundles.set(key, { js, css });
+    bundles.set(bundleKey(key), { js, css });
     return { ok: true as const };
   } catch (err) {
     const e = err as { errors?: esbuild.Message[]; message: string };
@@ -251,7 +278,7 @@ export async function buildBrowserBundle(key: string, files: Files, entry: strin
 }
 
 export function getBundle(key: string) {
-  return bundles.get(key);
+  return bundles.get(bundleKey(key));
 }
 
 export function previewHtml(key: string, title: string) {

@@ -39,7 +39,11 @@ jobs:
           mkdir -p "$HOME/Desktop"
           root="$HOME/Library/Application Support/ForgeAcademy"
           releases="https://github.com/$GITHUB_REPOSITORY/releases"
-          url=http://127.0.0.1:4500
+          address() {
+            local port
+            port=$(cd "$root/app" && "$root/runtime/node/bin/node" --input-type=module -e "import { PORT } from './server/paths.ts'; console.log(PORT)")
+            printf 'http://127.0.0.1:%s' "$port"
+          }
           launcher() { "$root/runtime/node/bin/node" "$root/app/scripts/app.mjs" "$@"; }
           trap 'if [[ -f "$root/app/scripts/app.mjs" ]]; then launcher stop || true; fi' EXIT
 
@@ -47,6 +51,7 @@ jobs:
           previous="$releases/download/v$BEFORE"
           curl -fsSL --retry 3 "$previous/install.sh" -o "$HOME/previous.sh"
           FORGE_RELEASE="$previous" /bin/bash "$HOME/previous.sh"
+          url=$(address)
           curl -fsS "$url/api/progress/export" | jq -e --arg v "$BEFORE" '.app == $v'
           lesson=$(curl -fsS "$url/api/curriculum" | jq -er 'first(.modules[].items[] | select(.kind == "lesson") | .key)')
           curl -fsS -X POST "$url/api/items/$lesson/complete" | jq -e '.ok'
@@ -58,7 +63,14 @@ jobs:
           curl -fsS "$url/api/update" | jq -e --arg v "$AFTER" --arg url "$releases/latest/download/install.sh" \
             '.latest == $v and .command == ("curl -fsSL " + $url + " | bash")'
           curl -fsSL --retry 3 "$releases/latest/download/install.sh" | /bin/bash
-          curl -fsS "$url/api/health" | jq -e '.ok'
+          old_url="$url"
+          url=$(address)
+          test "$url" = "http://127.0.0.1:22481"
+          if [[ "$old_url" != "$url" ]] && curl -fs --max-time 2 "$old_url/api/health" >/dev/null; then
+            echo 'The previous course port is still open.'
+            exit 1
+          fi
+          curl -fsS "$url/api/health" | jq -e '.ok and .app == "forge-academy"'
           curl -fsS "$url/api/progress/export" | jq -e --arg v "$AFTER" \
             '.platform == "darwin" and .app == $v and .summary.done == 1'
           curl -fsS "$url/api/update" | jq -e --arg v "$AFTER" '.current == $v and .latest == null'
@@ -66,4 +78,18 @@ jobs:
           plutil -lint "$bundle/Info.plist"
           test -x "$bundle/MacOS/Forge Academy"
           test -s "$bundle/Resources/forge.icns"
+          # Exercise the desktop lifetime without opening a GUI on the runner.
+          launcher stop
+          launcher --no-open --stop-on-close
+          curl -fsSN --max-time 2 "$url/api/presence" > "$HOME/window" || test "$?" = 28
+          grep -q ': open' "$HOME/window"
+          for attempt in {1..25}; do
+            if ! curl -fs --max-time 2 "$url/api/health" >/dev/null; then break; fi
+            sleep 1
+          done
+          if curl -fs --max-time 2 "$url/api/health" >/dev/null; then
+            echo 'The desktop server outlived its last window.'
+            exit 1
+          fi
+          echo "Verified desktop auto-close on $(uname -m)."
           echo "Verified $BEFORE to $AFTER on $(uname -m) with saved lesson progress."

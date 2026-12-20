@@ -1,7 +1,7 @@
 // Forge Academy launcher, the same on Windows and Mac: start what's missing, then open the app in its own window.
 // `npm run app`, or the desktop icon. `-- stop` stops the server, and `-- --no-open` skips the window.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, openSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   MIN_NODE,
@@ -14,6 +14,7 @@ import {
   loadPaths,
   mongoPlan,
   nodeIsNewEnough,
+  portInUse,
   portState,
   uiIsStale,
   useInstallLayout,
@@ -24,7 +25,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Launched from an icon there's no terminal, so the message needs a dialog. */
 function fail(message) {
   console.error(message);
-  if (!process.stdout.isTTY) {
+  if (!process.stdout.isTTY && !process.argv.includes('--no-open') && !process.argv.includes('stop')) {
     const env = { ...process.env, FORGE_MESSAGE: message };
     if (process.platform === 'win32')
       spawnSync(
@@ -67,16 +68,34 @@ async function prepareMongo(paths) {
   }
   const log = join(paths.DATA_DIR, 'mongod.log');
   const state = await portState(plan.port);
-  if (state === 'other')
-    fail(`Port ${plan.port} is in use by another program, so MongoDB can't start. For help, run: ${doctorCommand()}`);
+  const dbPath = join(paths.DATA_DIR, 'mongodb');
+  if (state !== 'free') {
+    // A leftover private database can be reused. Never adopt or shut down
+    // a system database just because it answers on our usual port.
+    let ours = false;
+    if (state === 'mongo') {
+      const { default: mongoose } = await import('mongoose');
+      const connection = mongoose.createConnection(plan.uri + '/admin', { serverSelectionTimeoutMS: 2000 });
+      try {
+        await connection.asPromise();
+        const opts = await connection.db.admin().command({ getCmdLineOpts: 1 });
+        const path = opts.parsed?.storage?.dbPath;
+        ours = path && realpathSync(path) === realpathSync(dbPath);
+      } catch {
+        // Unavailable or unrelated database.
+      } finally {
+        await connection.close();
+      }
+    }
+    if (!ours) fail(`Port ${plan.port} is in use by another program. Set FORGE_MONGO_PORT to a free port.`);
+  }
   if (state === 'free') {
-    const dbPath = join(paths.DATA_DIR, 'mongodb');
     mkdirSync(dbPath, { recursive: true });
     const args = ['--port', plan.port, '--bind_ip', '127.0.0.1', '--dbpath', dbPath, '--logpath', log, '--logappend'];
-    background(plan.binary, args.map(String)).on('error', (error) =>
+    const child = background(plan.binary, args.map(String)).on('error', (error) =>
       fail(`MongoDB couldn't start: ${error.message}\nA security tool may be blocking ${plan.binary}.`),
     );
-    if (!(await waitFor(async () => (await portState(plan.port)) === 'mongo', 30)))
+    if (!(await waitFor(async () => (await portState(plan.port)) === 'mongo', 30)) || child.exitCode !== null)
       fail(`MongoDB didn't start. See ${log}`);
   }
   return { FORGE_MONGO: plan.uri, FORGE_PRIVATE_MONGO: '1' };
@@ -118,15 +137,23 @@ const paths = await loadPaths();
 const url = `http://127.0.0.1:${paths.PORT}/`;
 
 if (process.argv.includes('stop')) {
-  await fetch(url + 'api/shutdown', { method: 'POST' }).catch(() => {});
+  if (await isForgeUp(paths.PORT)) {
+    const response = await fetch(url + 'api/shutdown', { method: 'POST', signal: AbortSignal.timeout(10000) });
+    if (!response.ok) fail('Could not save progress. Check the Forge Academy server log and try again.');
+    if (!(await waitFor(async () => !(await portInUse(paths.PORT)), 15)))
+      fail('Forge Academy is still shutting down. Check the server log before restarting.');
+  }
   process.exit(0);
 }
 
 if (!(await isForgeUp(paths.PORT))) {
+  if (await portInUse(paths.PORT))
+    fail(`Port ${paths.PORT} is in use by another program. Set FORGE_PORT to a free port.`);
   mkdirSync(paths.DATA_DIR, { recursive: true });
-  const mongo = await prepareMongo(paths);
   buildUi();
-  startServer(paths, { ...process.env, ...mongo });
+  const mongo = await prepareMongo(paths);
+  const auto = !process.argv.includes('--no-open') || process.argv.includes('--stop-on-close');
+  startServer(paths, { ...process.env, ...mongo, FORGE_STOP_ON_CLOSE: auto ? '1' : '0' });
   if (!(await waitFor(() => isForgeUp(paths.PORT), 40)))
     fail(`The Forge Academy server didn't start. See ${join(paths.DATA_DIR, 'server.err.log')}`);
 }

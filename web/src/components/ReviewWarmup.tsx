@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ReviewCard, type ReviewSession } from '../api';
 import { t } from '../i18n';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 import { Quiz } from './Quiz';
 
 const WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
@@ -75,7 +76,7 @@ export function ReviewWarmup() {
           {result === false && (
             <p>
               {t('review.reread')}{' '}
-              <a href={`/learn/${card.lesson.key}`} onClick={onLinkClick}>
+              <a href={courseUrl(`/learn/${card.lesson.key}`)} onClick={onLinkClick}>
                 {card.lesson.title}
               </a>
               {t('review.rereadEnd')}
@@ -94,7 +95,7 @@ export function ReviewWarmup() {
         {card.kind === 'drill' ? (
           <a
             className="btn primary"
-            href={`/review/${card.key}`}
+            href={courseUrl(`/review/${card.key}`)}
             onClick={(e) => {
               rest();
               onLinkClick(e);

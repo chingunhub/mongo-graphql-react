@@ -5,6 +5,7 @@ import type { Page } from 'playwright';
 import { loadCurriculum } from '../../server/content.js';
 import { withStudio } from './studio-server.js';
 import { checkVoice } from './studio-call.js';
+import { checkProfiles } from './studio-profiles.js';
 
 const course = loadCurriculum();
 const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -34,7 +35,7 @@ async function navigation(page: Page) {
   await page.waitForSelector('.next-build');
   assert.equal((await (await page.request.get('/api/curriculum')).json()).lastVisited, 'm00/l1-welcome');
   await page.locator('.next-build').click();
-  await page.waitForURL('**/learn/m14/f14-manifest');
+  await page.waitForURL('**/learn/m14/f14-manifest?profile=main');
   // Skipping ahead is a deliberate learner choice. The editor must initialize
   // a real draft after unlocking, including marker navigation.
   await page.goto('/learn/m06/f6-schema');
@@ -165,7 +166,8 @@ async function sweep(page: Page) {
 }
 
 await withStudio(async (origin, browser) => {
-  const page = await browser.newPage({ baseURL: origin, viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
   page.setDefaultTimeout(18000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -177,6 +179,7 @@ await withStudio(async (origin, browser) => {
   await compare(page);
   await checkVoice(page);
   if (process.argv.includes('--all')) await sweep(page);
+  await checkProfiles(page);
   assert.deepEqual(errors, []);
   console.log('Studio verification passed');
 });

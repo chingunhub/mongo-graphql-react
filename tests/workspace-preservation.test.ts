@@ -69,7 +69,7 @@ test('worktree runtime cannot match the original broad sandbox cleanup', () => {
   if (!IS_WORKTREE) return;
   assert.equal(SANDBOX_PREFIX.startsWith('sandbox_'), false);
   assert.notEqual(databaseName('forge_reference'), 'forge_reference');
-  assert.deepEqual([PORT, REFERENCE_PORT, LAUNCH_PORT], [4510, 4610, 4710]);
+  assert.deepEqual([PORT, REFERENCE_PORT, LAUNCH_PORT], [22491, 22492, 22493]);
 });
 test('old and new project steps remain separate and ordered', () => {
   const c = loadCurriculum();

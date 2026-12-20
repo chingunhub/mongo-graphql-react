@@ -39,7 +39,7 @@ export function mongoPlan({
   const binary =
     env.FORGE_MONGOD ?? join(root, 'runtime', 'mongodb', 'bin', platform === 'win32' ? 'mongod.exe' : 'mongod');
   if (!exists(binary)) return { kind: 'system', uri: 'mongodb://127.0.0.1:27017', port: 27017 };
-  const port = Number(env.FORGE_MONGO_PORT ?? (isWorktree ? 4537 : 4527));
+  const port = Number(env.FORGE_MONGO_PORT ?? (isWorktree ? 22496 : 22486));
   return { kind: 'private', uri: 'mongodb://127.0.0.1:' + port, port, binary };
 }
 
@@ -89,12 +89,23 @@ export function portState(port, host = '127.0.0.1') {
   });
 }
 
+/** A plain TCP check, without sending a MongoDB handshake to another app. */
+export function portInUse(port) {
+  return new Promise((resolve) => {
+    const socket = createConnection({ host: '127.0.0.1', port });
+    const done = (used) => { socket.destroy(); resolve(used); };
+    socket.setTimeout(1500, () => done(true));
+    socket.once('connect', () => done(true));
+    socket.once('error', (error) => done(error.code !== 'ECONNREFUSED'));
+  });
+}
+
 export async function isForgeUp(port) {
   try {
     const response = await fetch('http://127.0.0.1:' + port + '/api/health', { signal: AbortSignal.timeout(2000) });
     if (!response.ok) return false;
     const body = await response.json();
-    return body.ok === true && 'reference' in body;
+    return body.ok === true && body.app === 'forge-academy';
   } catch {
     return false;
   }

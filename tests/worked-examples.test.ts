@@ -410,8 +410,8 @@ test('Base path worked example keeps or loses the prefix as the lesson says', as
     import { expect } from 'expect';
     import { relative, rooted } from '../example';
     test('comments match', () => {
-      expect(relative).toBe('http://127.0.0.1:4500/projects/relaydesk/reference/graphql');
-      expect(rooted).toBe('http://127.0.0.1:4500/graphql');
+      expect(relative).toBe('http://127.0.0.1:22481/projects/relaydesk/reference/graphql');
+      expect(rooted).toBe('http://127.0.0.1:22481/graphql');
     });
   `,
   );

@@ -17,6 +17,7 @@ import { useCurriculum } from '../curriculum';
 import { currentLanguage, t } from '../i18n';
 import { Markdown } from './Markdown';
 import { beforeNavigate, navigate, onLinkClick, onReaderReady } from '../router';
+import { courseUrl } from '../profile';
 import { bookmarkKey, notesKey, pagesFor, type Bookmark, type ReadingTarget } from '../study';
 import { examplesIn } from '../../../shared/examples';
 import { recall, remember, say, usePreference } from './Workbench';
@@ -453,14 +454,14 @@ function Reader({ itemKey, lesson }: { itemKey: string; lesson: LessonData }) {
               {say('Back', 'Өмнөх')}
             </button>
           ) : prev ? (
-            <a className="icon-btn" title={prev.title} href={'/learn/' + prev.key} onClick={onLinkClick}>
+            <a className="icon-btn" title={prev.title} href={courseUrl('/learn/' + prev.key)} onClick={onLinkClick}>
               <ArrowLeft size={16} />
               {say('Previous', 'Өмнөх')}
             </a>
           ) : null}
         </div>
         {last ? (
-          <a className="icon-btn" href="/" onClick={onLinkClick}>
+          <a className="icon-btn" href={courseUrl('/')} onClick={onLinkClick}>
             {say('Save my place & exit', 'Хадгалаад гарах')}
           </a>
         ) : (

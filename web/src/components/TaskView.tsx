@@ -10,6 +10,7 @@ import { CodeBlock } from './CodeBlock';
 import { useIsDark } from './useIsDark';
 import { navigate, onLinkClick, beforeNavigate } from '../router';
 import { createDraft } from '../draft';
+import { courseUrl, onProfileLeave, savedKey, savedUrl } from '../profile';
 import { Celebrate } from './Celebrate';
 import { Milestone } from './Milestone';
 import { milestones, type Milestone as MilestoneInfo } from '../../../shared/stages';
@@ -164,6 +165,7 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
   const [runOut, setRunOut] = useState<RunOutput | null>(null);
   const [testOut, setTestOut] = useState<RunOutput | null>(null);
   const [busy, setBusy] = useState<'run' | 'submit' | null>(null);
+  useEffect(() => onProfileLeave(() => busy ? say('Your current run is still in progress.', 'Код ажиллаж байна.') : ''), [busy]);
   const [hints, setHints] = useState<string[]>([]);
   const [solution, setSolution] = useState<Files | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -247,7 +249,7 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
         const draft = createDraft({
           initial: t.files,
           storage,
-          key: 'forge-draft:' + itemUrl(itemKey, review) + (t.reviewCycle ?? ''),
+          key: savedKey('forge-draft:' + itemUrl(itemKey, review) + (t.reviewCycle ?? '')),
           save: (files, version) => api.save(itemKey, files, version, review ? t.reviewCycle : false),
         });
         draftRef.current = draft;
@@ -261,7 +263,7 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
         const unload = onUnloadFlush(() =>
           draft.beacon((files, version) => {
             navigator.sendBeacon(
-              itemUrl(itemKey, review) + '/save',
+              savedUrl(itemUrl(itemKey, review) + '/save'),
               new Blob([JSON.stringify(saveBody(files, version, review ? t.reviewCycle : false))], {
                 type: 'application/json',
               }),
@@ -585,7 +587,7 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
           )}
         </p>
         {before && (
-          <a className="next-build" href={'/learn/' + before.key} onClick={onLinkClick}>
+          <a className="next-build" href={courseUrl('/learn/' + before.key)} onClick={onLinkClick}>
             <span>
               {say('Pick up here', 'Эндээс үргэлжлүүлээрэй')} ·{' '}
               {say(
@@ -758,7 +760,7 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
                         ? 'This recall needs practice. Keep working here; a fresh review will return in three days.'
                         : 'Try from memory first. Hints and the reference are available if you need to relearn.'}
                   </p>
-                  <a href="/" onClick={onLinkClick}>
+                  <a href={courseUrl('/')} onClick={onLinkClick}>
                     Back to the course
                   </a>
                 </div>
@@ -836,7 +838,7 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
                       <div className="callout-title">Done</div>
                       <p>
                         Nice work.{' '}
-                        <a href={`/learn/${next.key}`} onClick={onLinkClick}>
+                        <a href={courseUrl(`/learn/${next.key}`)} onClick={onLinkClick}>
                           Next: {next.title} →
                         </a>
                       </p>
@@ -854,7 +856,7 @@ export function TaskView({ itemKey, review = false }: { itemKey: string; review?
                         {task.needs.map((lesson, i) => (
                           <span key={lesson.key}>
                             {i > 0 && ' and '}
-                            <a href={`/learn/${lesson.key}`} onClick={onLinkClick}>
+                            <a href={courseUrl(`/learn/${lesson.key}`)} onClick={onLinkClick}>
                               {lesson.title}
                             </a>
                           </span>

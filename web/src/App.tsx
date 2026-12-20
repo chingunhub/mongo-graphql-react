@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type CurriculumData, type ItemSummary, type ModuleSummary } from './api';
-import { usePath, onLinkClick } from './router';
+import { flushEditors, usePath, onLinkClick } from './router';
 import { Sidebar } from './components/Sidebar';
 import { Home } from './components/Home';
 import { LessonView } from './components/LessonView';
@@ -17,6 +17,9 @@ import type { MentorItem } from './components/MentorPanel';
 import { useMentorDesk } from './components/MentorDesk';
 import { say, useNarrow } from './components/Workbench';
 import { Finder } from './components/Finder';
+import { ProfileButton, Profiles } from './components/Profiles';
+import { courseUrl, enterProfile, pinProfile, profileId } from './profile';
+import { ORIGINAL } from '../../shared/profiles';
 import { PanelLeft, Search, Sun, Moon, SunMoon, Activity, RotateCcw, Power } from 'lucide-react';
 
 import { CurriculumContext, type CurriculumState } from './curriculum';
@@ -50,6 +53,7 @@ export function App() {
   const onTask = /^\/(?:learn|review)\/m\d\d\/(?!l\d)/.test(path);
   const [collapsedPref, setCollapsed] = useState<boolean | null>(null);
   const [searching, setSearching] = useState(false);
+  const [profiles, showProfiles] = useState<'list' | 'new' | null>(null);
   const { theme, next: nextTheme } = useTheme();
   const [sidebarW, setSidebarW] = usePaneSize('sidebar', { min: 245, max: 430 });
   const narrow = useNarrow('(max-width: 1160px)');
@@ -65,6 +69,7 @@ export function App() {
         e.key.toLowerCase() === 'k' &&
         !e.altKey &&
         !e.shiftKey &&
+        !document.querySelector('dialog[open]') &&
         !e.isComposing &&
         !(e.target as HTMLElement)?.closest?.('input,textarea,select,dialog,.mentor-host')
       ) {
@@ -85,6 +90,8 @@ export function App() {
   const refresh = useCallback(async () => {
     try {
       const next = await api.curriculum();
+      if ((next.profile?.id ?? ORIGINAL) !== profileId) throw Error('This save profile is unavailable.');
+      pinProfile();
       setLanguage(next.settings.language ?? 'en');
       setData(next);
       setError(null);
@@ -165,7 +172,7 @@ export function App() {
         review
       />
     );
-  else if (path === '/' || path === '') page = <Home />;
+  else if (path === '/' || path === '') page = <Home startFresh={() => showProfiles('new')} />;
   else if (path.startsWith('/taskforge')) page = <TaskforgePage />;
   else if (path.startsWith('/relaydesk')) page = <RelaydeskPage />;
   else if (m) {
@@ -204,7 +211,7 @@ export function App() {
           >
             <PanelLeft size={19} />
           </button>
-          <a href="/" className="brand" onClick={onLinkClick}>
+          <a href={courseUrl('/')} className="brand" onClick={onLinkClick}>
             <img src="/forge.svg" alt="" />
             <span>
               Forge<span className="brand-tail"> Academy</span>
@@ -223,7 +230,7 @@ export function App() {
           <div className="spacer" />
           <UpdateNotice />
           <a
-            href="/taskforge"
+            href={courseUrl('/taskforge')}
             className="icon-btn"
             onClick={onLinkClick}
             aria-current={path === '/taskforge' ? 'page' : undefined}
@@ -232,7 +239,7 @@ export function App() {
             Taskforge
           </a>
           <a
-            href="/relaydesk"
+            href={courseUrl('/relaydesk')}
             className="icon-btn"
             onClick={onLinkClick}
             aria-current={path === '/relaydesk' ? 'page' : undefined}
@@ -248,11 +255,16 @@ export function App() {
             </summary>
             <div className="menu-pop card">
               <p>
-                The reference Taskforge API powers live examples and previews. Status: <b>{ref.status}</b>.
+                The reference Taskforge API powers live examples and previews for all profiles. Status: <b>{ref.status}</b>.
               </p>
               <button
                 className="btn small"
                 onClick={async () => {
+                  try {
+                    await flushEditors();
+                  } catch {
+                    return; // The editor will show its save error.
+                  }
                   await api.restartReference();
                   allowUnload();
                   location.reload();
@@ -269,7 +281,17 @@ export function App() {
                     )
                   )
                     return;
-                  await fetch('/api/shutdown', { method: 'POST' });
+                  try {
+                    await flushEditors();
+                  } catch {
+                    return;
+                  }
+                  const response = await fetch('/api/shutdown', { method: 'POST' }).catch(() => null);
+                  if (!response?.ok) {
+                    setError('Forge Academy could not stop safely. Check your save and try again.');
+                    return;
+                  }
+                  allowUnload();
                   document.body.innerHTML =
                     '<p style="font-family:system-ui;padding:40px">Forge Academy server stopped. You can close this window.</p>';
                 }}
@@ -290,6 +312,7 @@ export function App() {
               {done}/{total}
             </div>
           )}
+          <ProfileButton open={() => showProfiles('list')} />
           {mentor.button}
           <button
             className="icon-btn theme-button"
@@ -309,6 +332,7 @@ export function App() {
         )}
         <Sidebar path={path} visible={!collapsed} />
         {searching && <Finder close={() => setSearching(false)} />}
+        {profiles && <Profiles create={profiles === 'new'} close={() => showProfiles(null)} />}
         <Splitter
           className="sidebar-splitter"
           axis="x"
@@ -319,8 +343,11 @@ export function App() {
         <main className="main">
           {error && (
             <div className="locked-screen">
-              <h2>Can't reach the Forge server</h2>
+              <h2>{profileId !== ORIGINAL && !data ? 'Could not open this profile' : 'Can’t load Forge Academy'}</h2>
               <p>{error}</p>
+              {profileId !== ORIGINAL && !data && (
+                <button type="button" className="btn primary" onClick={() => enterProfile(ORIGINAL)}>Open original profile</button>
+              )}
             </div>
           )}
           {data?.progressRecovery && (
@@ -328,7 +355,7 @@ export function App() {
               {data.progressRecovery}
             </div>
           )}
-          {page}
+          {data && page}
         </main>
         {mentor.body}
       </div>

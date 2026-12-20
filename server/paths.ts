@@ -15,6 +15,10 @@ export const INSTANCE = IS_WORKTREE
 export const SANDBOX_PREFIX = INSTANCE + 'sandbox_';
 export const databaseName = (name: string) => INSTANCE + name;
 export const MONGO_BASE = process.env.FORGE_MONGO ?? 'mongodb://127.0.0.1:27017';
-export const PORT = Number(process.env.FORGE_PORT ?? (IS_WORKTREE ? 4510 : 4500));
-export const REFERENCE_PORT = Number(process.env.FORGE_REFERENCE_PORT ?? (IS_WORKTREE ? 4610 : 4600));
-export const LAUNCH_PORT = Number(process.env.FORGE_LAUNCH_PORT ?? (IS_WORKTREE ? 4710 : 4700));
+// Keep the desktop, Taskforge and Relaydesk away from other courses. An
+// explicitly selected port changes only the corresponding service.
+const BASE_PORT = IS_WORKTREE ? 22491 : 22481;
+export const PORT = Number(process.env.FORGE_PORT ?? BASE_PORT);
+export const REFERENCE_PORT = Number(process.env.FORGE_REFERENCE_PORT ?? BASE_PORT + 1);
+export const LAUNCH_PORT = Number(process.env.FORGE_LAUNCH_PORT ?? BASE_PORT + 2);
+export const RELAYDESK_PORT = Number(process.env.FORGE_RELAYDESK_PORT ?? BASE_PORT + 3);

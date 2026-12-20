@@ -1,6 +1,8 @@
 import type { Language } from '../../shared/languages';
 import type { TaskforgeStage } from '../../shared/taskforge';
 import type { SaveVersion } from './draft';
+import type { SaveProfile, ProfileSummary } from '../../shared/profiles';
+import { savedUrl } from './profile';
 
 export type Files = Record<string, string>;
 
@@ -31,6 +33,7 @@ export interface ModuleSummary {
 }
 
 export interface CurriculumData {
+  profile?: SaveProfile;
   modules: ModuleSummary[];
   lastVisited?: string;
   settings: { unlockAll: boolean; language?: Language };
@@ -106,7 +109,7 @@ export interface RunOutput {
 }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(savedUrl(url), {
     method,
     headers: body ? { 'content-type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
@@ -126,6 +129,10 @@ export const saveBody = (files: Files, version: SaveVersion | undefined, review:
 });
 
 export const api = {
+  profiles: () => call<ProfileSummary[]>('GET', '/api/profiles'),
+  newProfile: (name: string) => call<SaveProfile>('POST', '/api/profiles', { name }),
+  renameProfile: (id: string, name: string) => call<SaveProfile>('PUT', '/api/profiles/' + id, { name }),
+  openProfile: (id: string) => call<SaveProfile>('POST', '/api/profiles/' + id + '/open'),
   relaydeskSource: (kind: 'mine' | 'reference') =>
     call<{ entries: ProjectFile[] }>('GET', '/api/relaydesk/' + kind + '/source'),
   relaydeskFile: (kind: 'mine' | 'reference', path: string) =>
@@ -205,7 +212,7 @@ export async function referenceGraphQL(
   token?: string,
   target: 'reference' | 'mine' = 'reference',
 ) {
-  const res = await fetch('/' + target + '/graphql', {
+  const res = await fetch(savedUrl('/' + target + '/graphql'), {
     method: 'POST',
     headers: {
       'content-type': 'application/json',

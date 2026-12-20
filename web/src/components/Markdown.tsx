@@ -10,6 +10,7 @@ import { Tree } from '../viz/Tree';
 import { Pipeline } from '../viz/Pipeline';
 import { BESPOKE } from '../viz/bespoke';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 import { t, type StringKey } from '../i18n';
 
 /** Relaxed object-literal parsing for viz specs (trailing commas, unquoted keys). Content is local & trusted. */
@@ -163,7 +164,7 @@ const components = (authored: boolean): Components => ({
     const internal = href?.startsWith('/');
     return (
       <a
-        href={href}
+        href={internal && href ? courseUrl(href) : href}
         onClick={internal ? onLinkClick : undefined}
         target={internal ? undefined : '_blank'}
         rel="noreferrer"

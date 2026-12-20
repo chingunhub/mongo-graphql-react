@@ -58,7 +58,9 @@ npm ci
 npm run app
 ```
 
-The first launch builds the interface, which takes about 20 seconds. After that the course opens in a couple of seconds, in its own window. The server keeps running in the background so reopening is instant. Use **API → Quit server** in the top bar to stop it.
+The first launch builds the interface, which takes about 20 seconds. After that the course opens in a couple of seconds, in its own window. The shortcut and `npm run app` open [Forge Academy](http://127.0.0.1:22481). Close the last course window to save and stop the server and its project previews. You have about eight seconds to reload or change profiles. Grading can finish first. **API → Quit server** stops the whole app right away.
+
+To leave the server running without a window, use `npm run app -- --no-open`. Stop it with `npm run app -- stop`. The default ports are 22481 for the course, 22482–22483 for Taskforge, 22484–22485 for Relaydesk and 22486 for the installed copy's private MongoDB. The launcher leaves your system MongoDB running.
 
 If something doesn't work, this checks your setup and prints a fix for each problem:
 
@@ -73,6 +75,16 @@ powershell -ExecutionPolicy Bypass -File scripts\install-shortcut.ps1
 ```
 
 The local server keeps your working files and course progress in `data`. Reading position, private notes, practice case reminders, open tabs and code versions live in this browser profile. Clearing site data erases these browser extras. The server's progress export does not include them.
+
+Upgrading from 0.5.0 or earlier? The new address has its own browser storage. Open **Profiles** in your original save and choose **Import notes and versions from the old address**. In the same browser, this copies missing entries from port 4500. Reload once to see them. The old address opens only for this import. Existing entries, API keys and saved code stay untouched.
+
+## Start over or switch saves
+
+Choose **Start fresh** next to Continue on Home. Give the new profile a name and select **Create profile**. Your new save starts at lesson one with the starter code, no completions, a fresh review schedule and empty mentor conversations. Your existing save is called **Original** until you rename it.
+
+Use **Profiles** (the folder in the top bar) from any lesson to switch back. Each save shows its last activity and a completion count. The pencil changes its name. Creating a profile keeps every other save intact. The app saves pending edits before switching and stays put if a save fails.
+
+Profiles are local playthroughs on one computer. The most recently selected one opens by default in that browser. Other open tabs keep their own profiles. Personal projects, notes, checks, code versions and mentor threads stay separate. The finished sample projects, device API keys and theme are shared. Clearing a demo database affects the sample for everyone. A profile is not a private login.
 
 ## When you're coding
 

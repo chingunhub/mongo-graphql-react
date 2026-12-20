@@ -1,3 +1,4 @@
+import { courseUrl, savedUrl } from '../profile';
 import { ProjectHeader, type ProjectTab } from './ProjectHeader';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type CompileError, type LaunchInfo, type ReferenceInfo } from '../api';
@@ -163,7 +164,7 @@ export function TaskforgePage() {
                   <ol>
                     {mod.items.map((item) => (
                       <li key={item.key} className={isDone(item) ? 'done' : ''}>
-                        <a href={'/learn/' + item.key} onClick={onLinkClick}>
+                        <a href={courseUrl('/learn/' + item.key)} onClick={onLinkClick}>
                           <span aria-hidden="true">{isDone(item) ? '✓' : '·'}</span>
                           <span>{item.title}</span>
                           <small>{describeItems([item]).replace(/^1 /, '')}</small>
@@ -181,13 +182,13 @@ export function TaskforgePage() {
             <ol>
               <li>Trace a click on the board to the document it changes, without opening the reference.</li>
               <li>
-                <a href="/learn/m13/b1-stale-names" onClick={onLinkClick}>
+                <a href={courseUrl('/learn/m13/b1-stale-names')} onClick={onLinkClick}>
                   Debug a failure in your own code
                 </a>{' '}
                 that you did not write the bug for.
               </li>
               <li>
-                <a href="/learn/m13/d1-pin-issues" onClick={onLinkClick}>
+                <a href={courseUrl('/learn/m13/d1-pin-issues')} onClick={onLinkClick}>
                   Add a feature from a product brief
                 </a>{' '}
                 with no step-by-step guide.
@@ -321,11 +322,11 @@ export function TaskforgePage() {
                 <section className="relaydesk-preview">
                   <div>
                     <strong>Your Taskforge</strong>
-                    <a className="btn small" href="/launch/" target="_blank" rel="noreferrer">
+                    <a className="btn small" href={savedUrl('/launch/')} target="_blank" rel="noreferrer">
                       Open in new window ↗
                     </a>
                   </div>
-                  <iframe key={frameKey} className="preview-frame" src="/launch/" title="Your Taskforge" />
+                  <iframe key={frameKey} className="preview-frame" src={savedUrl('/launch/')} title="Your Taskforge" />
                 </section>
               )}
               {info && !running && info.log.length > 0 && (

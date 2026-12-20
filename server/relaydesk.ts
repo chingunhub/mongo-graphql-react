@@ -2,7 +2,9 @@ import { fork, type ChildProcess } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Request, Response } from 'express';
-import { ROOT, MONGO_BASE, IS_WORKTREE, databaseName } from './paths.js';
+import { ROOT, MONGO_BASE, RELAYDESK_PORT } from './paths.js';
+import { projectDatabase, projectKey, readyPort } from './profile-projects.js';
+import { scopedUrl } from './profiles.js';
 import { bundleNode, writeTree, type Files } from './runner.js';
 
 type Kind = 'mine' | 'reference';
@@ -13,32 +15,30 @@ type Service = {
   proc: ChildProcess | null;
   logs: string[];
 };
-const services: Record<Kind, Service> = {
-  reference: {
-    status: 'stopped',
-    port: IS_WORKTREE ? 4820 : 4810,
-    proc: null,
-    logs: [],
-  },
-  mine: {
-    status: 'stopped',
-    port: IS_WORKTREE ? 4821 : 4811,
-    proc: null,
-    logs: [],
-  },
-};
+const services = new Map<string, Service>();
+function child(kind: Kind): Service {
+  const key = projectKey(kind);
+  const svc = services.get(key);
+  if (svc) return svc;
+  const port = key === kind && RELAYDESK_PORT ? RELAYDESK_PORT + (kind === 'mine' ? 1 : 0) : 0;
+  const next: Service = { status: 'stopped', port, proc: null, logs: [] };
+  services.set(key, next);
+  return next;
+}
 export function relaydeskInfo(kind: Kind) {
-  const { status, port, logs } = services[kind];
+  const { status, port, logs } = child(kind);
   return {
     status,
     port,
     log: logs.slice(-50),
-    url: '/projects/relaydesk/' + kind + '/',
+    url: scopedUrl('/projects/relaydesk/' + kind + '/'),
   };
 }
 export async function stopRelaydesk(kind: Kind) {
-  const service = services[kind],
-    proc = service.proc;
+  return stop(child(kind));
+}
+async function stop(service: Service) {
+  const proc = service.proc;
   if (!proc) return;
   service.proc = null;
   service.status = 'stopped';
@@ -56,15 +56,16 @@ export async function stopRelaydesk(kind: Kind) {
   });
 }
 export async function stopRelaydesks() {
-  await Promise.all([stopRelaydesk('mine'), stopRelaydesk('reference')]);
+  await Promise.all([...services.values()].map(stop));
 }
 export async function startRelaydeskPreview(kind: Kind, files: Files, redis: boolean) {
-  const service = services[kind];
+  const service = child(kind);
   if (service.status === 'starting') throw Error('Relaydesk is already starting');
   await stopRelaydesk(kind);
+  if (projectKey(kind) !== kind) service.port = 0;
   service.status = 'starting';
   service.logs = [];
-  const dir = join(ROOT, '.runs', 'relaydesk-' + kind);
+  const dir = join(ROOT, '.runs', 'relaydesk-' + projectKey(kind));
   // Constant child of this checkout; never a user-supplied path.
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
@@ -85,9 +86,9 @@ export async function startRelaydeskPreview(kind: Kind, files: Files, redis: boo
     env: {
       ...process.env,
       RELAYDESK_PORT: String(service.port),
-      RELAYDESK_MONGO: MONGO_BASE + '/' + databaseName('forge_relaydesk_' + kind),
+      RELAYDESK_MONGO: MONGO_BASE + '/' + projectDatabase(kind, 'forge_relaydesk_' + kind),
       RELAYDESK_REDIS: redis ? (process.env.FORGE_REDIS ?? 'redis://127.0.0.1:6397') : '',
-      RELAYDESK_QUEUE_PREFIX: databaseName('relaydesk_' + kind),
+      RELAYDESK_QUEUE_PREFIX: projectDatabase(kind, 'relaydesk_' + kind),
       RELAYDESK_RESET: '',
     },
   });
@@ -110,7 +111,10 @@ export async function startRelaydeskPreview(kind: Kind, files: Files, redis: boo
   });
   const until = Date.now() + 25000;
   while (Date.now() < until && service.proc === proc && service.status === 'starting') {
-    if (service.logs.some((line) => line.includes('[relaydesk] ready '))) {
+    const line = service.logs.find((s) => s.startsWith('[relaydesk] ready '));
+    if (line) {
+      if (!service.port) service.port = readyPort(line, '[relaydesk] ready ') ?? 0;
+      if (!service.port) break;
       service.status = 'running';
       break;
     }
@@ -124,7 +128,7 @@ export async function startRelaydeskPreview(kind: Kind, files: Files, redis: boo
   return relaydeskInfo(kind);
 }
 export async function proxyRelaydesk(kind: Kind, req: Request, res: Response) {
-  const service = services[kind];
+  const service = child(kind);
   if (service.status !== 'running')
     return void res.status(503).send('Start this Relaydesk workspace from the project page.');
   const headers: Record<string, string> = {};

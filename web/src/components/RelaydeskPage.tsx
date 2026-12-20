@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, type RelaydeskService } from '../api';
 import { useCurriculum } from '../curriculum';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 import { RelaydeskMap } from './RelaydeskMap';
 import { RelaydeskFiles } from './RelaydeskFiles';
 import { RELAYDESK_BOOT } from '../../../shared/relaydesk';
@@ -116,7 +117,7 @@ export function RelaydeskPage() {
               <h3>{group.title}</h3>
               <div className="relaydesk-steps">
                 {group.steps.map((step) => (
-                  <a className="card relaydesk-step" key={step.key} href={'/learn/' + step.key} onClick={onLinkClick}>
+                  <a className="card relaydesk-step" key={step.key} href={courseUrl('/learn/' + step.key)} onClick={onLinkClick}>
                     <span>{step.status === 'passed' ? '✓' : String(steps.indexOf(step) + 1).padStart(2, '0')}</span>
                     <div>
                       <strong>{step.title.replace('Relaydesk: ', '')}</strong>
@@ -143,7 +144,7 @@ export function RelaydeskPage() {
               The final inbox lesson supplies an independent priority-filter brief. Its open-ended work is not
               automatically graded or counted as completed mastery.
             </p>
-            <a href="/learn/m23/l2-view-states" onClick={onLinkClick}>
+            <a href={courseUrl('/learn/m23/l2-view-states')} onClick={onLinkClick}>
               Read the independent change brief →
             </a>
           </section>

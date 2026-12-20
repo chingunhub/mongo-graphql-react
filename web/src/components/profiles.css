@@ -1,0 +1,141 @@
+.topbar .profiles-trigger {
+  gap: 6px;
+  max-width: 165px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.topbar .profiles-trigger span { overflow: hidden; text-overflow: ellipsis; }
+.resume-row .start-fresh { color: var(--action); font-size: 14px; gap: 5px; padding-inline: 6px; }
+.save-profiles {
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  color: var(--text);
+  margin: auto;
+  border-radius: 18px;
+  padding: 0;
+  box-shadow: var(--lift);
+  width: min(510px, calc(100vw - 28px));
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.save-profiles::backdrop { background: #061d2466; backdrop-filter: blur(3px); }
+.profiles-panel { padding: 22px 24px 0; --pad: 24px; }
+.profiles-panel header { display: flex; gap: 8px; align-items: center; }
+.profiles-panel header .icon-btn:first-child { margin-left: -6px; }
+.profiles-panel header .icon-btn:last-child { margin-right: -6px; }
+.profiles-panel header h2 { margin: 0 auto 0 0; font: 690 25px/1.15 var(--font-display); letter-spacing: -.045em; }
+.profiles-panel p { color: var(--text-dim); font-size: 14px; margin: 8px 0 18px; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
+.profiles-panel p strong { color: var(--text); }
+.profiles-panel footer {
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--text-dim);
+  padding: 13px var(--pad);
+  background: var(--bg);
+  line-height: 1.45;
+  margin: 20px calc(-1 * var(--pad)) 0;
+}
+.save-list {
+  display: grid;
+  gap: 8px;
+  padding: 4px;
+  margin: -4px;
+  overflow: auto;
+  max-height: min(390px, 44dvh);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.profiles-panel .import-previous {
+  display: block;
+  background: transparent;
+  border: 0;
+  padding: 5px 0 0;
+  color: var(--action);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.profiles-panel .import-previous:hover { text-decoration: underline; }
+.save-row {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+  padding-right: 9px;
+}
+.save-row.current { background: var(--soft); border-color: color-mix(in srgb,var(--action) 52%,var(--line)); }
+.save-row:has(.open-save:enabled:hover) { background: var(--bg); border-color: var(--action); }
+.open-save {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  gap: 15px;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  border-radius: inherit;
+  padding: 14px 10px 14px 15px;
+  text-align: left;
+  background: transparent;
+}
+.open-save:disabled { cursor: default; opacity: 1; }
+.save-summary { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 4px; }
+.save-name { display: flex; gap: 8px; align-items: center; min-width: 0; font-size: 16px; }
+.save-name b { white-space: normal; overflow-wrap: anywhere; }
+.save-last { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.save-name small { display: inline-flex; gap: 3px; align-items: center; color: var(--action); font-size: 12px; font-weight: 680; }
+.save-last, .save-count { color: var(--text-dim); font-size: 12.5px; line-height: 1.4; }
+.save-count { display: flex; align-items: center; gap: 9px; font-variant-numeric: tabular-nums; }
+.save-track { width: clamp(35px,15vw,106px); height: 5px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.save-track > span { display: block; background: var(--action); height: 100%; border-radius: inherit; }
+.rename-save { color: var(--text-dim); }
+.save-row .rename-save:hover { color: var(--text); background: var(--bg-sunk); }
+.profile-add { display: flex; margin-top: 14px; width: 100%; justify-content: center; min-height: 42px; color: var(--action); }
+.profiles-panel label { display: block; margin: 18px 0 6px; font-size: 14px; font-weight: 650; }
+.profiles-panel input {
+  display: block; background: var(--bg); color: var(--text);
+  width: 100%; font: 550 16px var(--font);
+  padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line-strong);
+}
+.profiles-panel .profile-error { display: block; margin-top: 9px; color: var(--bad); font-size: 13px; overflow-wrap: anywhere; }
+.profiles-panel .save-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 21px; flex-wrap: wrap; }
+@media (max-width: 1390px) {
+  .topbar .profiles-trigger { max-width: 158px; }
+  .topbar .find-trigger { min-width: min(14vw,170px); }
+}
+@media (max-width: 1270px) {
+  .topbar .progress-pill { display: none; }
+}
+@media (max-width: 1090px) and (min-width:961px), (max-width:800px) {
+  .topbar .profiles-trigger { flex-shrink: 0; padding-inline: 6px; }
+  .topbar .profiles-trigger :is(span,svg:last-child) { display: none; }
+}
+@media (max-width: 710px) {
+  .topbar .find-trigger { min-width: 30px; }
+}
+@media (max-width: 490px) {
+  .profiles-panel { --pad: 16px; padding: 16px var(--pad) 0; }
+  .profiles-panel header h2 { font-size: 22px; }
+  .open-save { gap: 9px; padding: 10px; }
+  .save-row { padding-right: 4px; }
+  .save-book { width: 26px; height: 34px; }
+  .save-name { font-size: 15px; }
+  .save-count, .save-last { font-size: 12px; }
+  .save-track { max-width: 39px; }
+  .save-actions .btn { padding: 8px 10px; }
+  .topbar:has(.compact-call) .profiles-trigger { display: none; }
+}
+@media (max-width: 380px) {
+  .open-save { padding-inline: 8px 2px; }
+  .save-book { display: none; }
+  .save-track { display:none; }
+}
+@container page (max-width: 480px) {
+  .resume-row { gap: 9px; }
+  .resume-row .start-fresh { font-size: 13px; padding-inline: 2px; }
+}

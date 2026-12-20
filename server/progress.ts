@@ -1,6 +1,7 @@
 import type { Language } from '../shared/languages.js';
 import { createProgressStore } from './progress-store.js';
-import { DATA_DIR } from './paths.js';
+import { activeProfile, createProfile, findProfile, profileDirectory } from './profiles.js';
+import { ORIGINAL } from '../shared/profiles.js';
 import type { Files } from './runner.js';
 
 export interface ItemProgress {
@@ -43,11 +44,36 @@ export interface Progress {
   lastVisited?: string;
 }
 
-const store = createProgressStore(DATA_DIR);
-export const getProgress = store.get;
-export const saveProgress = store.save;
-export const flush = store.flush;
-export const progressRecovery = () => store.recovery;
+const stores = new Map<string, ReturnType<typeof createProgressStore>>();
+function store() {
+  const { id } = activeProfile();
+  const existing = stores.get(id);
+  if (existing) return existing;
+  // Named saves are published only after their first progress file is durable.
+  // Never silently replace a missing file in an existing save with a blank one.
+  const next = createProgressStore(profileDirectory(), id !== ORIGINAL && !!findProfile(id));
+  stores.set(id, next);
+  return next;
+}
+
+export const getProgress = () => store().get();
+export const saveProgress = () => store().save();
+export const flush = () => store().flush();
+export const progressRecovery = () => store().recovery;
+export function flushAll() {
+  for (const current of stores.values()) current.flush();
+}
+
+export function freshProfile(name: unknown) {
+  const { language, mentor } = getProgress().settings;
+  flush();
+  return createProfile(name, () => {
+    const settings = getProgress().settings;
+    if (language) settings.language = language;
+    if (mentor) settings.mentor = { ...mentor };
+    flush();
+  });
+}
 
 export function itemProgress(key: string): ItemProgress {
   const p = getProgress();

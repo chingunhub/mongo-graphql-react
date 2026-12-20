@@ -112,7 +112,18 @@ export async function bundleNode(runDir: string, entry: string, outName: string)
   return outfile;
 }
 
+let activeJobs = 0;
+export const grading = () => activeJobs > 0;
 export async function runJob(req: RunRequest): Promise<RunOutput> {
+  activeJobs++;
+  try {
+    return await executeJob(req);
+  } finally {
+    activeJobs--;
+  }
+}
+
+async function executeJob(req: RunRequest): Promise<RunOutput> {
   const started = Date.now();
   const id = Date.now().toString(36) + randomBytes(3).toString('hex');
   const runDir = join(RUNS, id);

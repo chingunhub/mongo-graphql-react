@@ -115,6 +115,7 @@ export async function withStudio(test: (origin: string, browser: Browser) => Pro
   }
   Object.assign(env, {
     FORGE_DATA: join(root, 'data'),
+    FORGE_STOP_ON_CLOSE: '1',
     FORGE_PRIVATE_MONGO: '1',
     FORGE_MONGO: address,
     FORGE_PORT: port,
@@ -185,6 +186,12 @@ export async function withStudio(test: (origin: string, browser: Browser) => Pro
     if (!started) throw Error('Forge never became ready');
     browser = await browserForTest();
     await test(origin, browser);
+    await browser.close();
+    browser = undefined;
+    for (let i = 0; i < 120 && (app.exitCode === null || db.exitCode === null); i++) await delay(175);
+    if (app.exitCode !== 0 || db.exitCode !== 0)
+      throw Error('Closing the last window should stop Forge and its private MongoDB cleanly.');
+    console.log('OK   desktop auto-close, project services and private MongoDB');
   } finally {
     await browser?.close().catch(() => {});
     if (started && app?.exitCode === null) {

@@ -131,13 +131,13 @@ So a **session** owns the client and exposes small domain operations. The React 
 
 ```ts
 // @worked-example base-path
-const base = 'http://127.0.0.1:4500/projects/relaydesk/reference/';
+const base = 'http://127.0.0.1:22481/projects/relaydesk/reference/';
 
 export const relative = new URL('graphql', base).href;
-// http://127.0.0.1:4500/projects/relaydesk/reference/graphql
+// http://127.0.0.1:22481/projects/relaydesk/reference/graphql
 
 export const rooted = new URL('/graphql', base).href;
-// http://127.0.0.1:4500/graphql
+// http://127.0.0.1:22481/graphql
 ```
 
 The first keeps the path, and the second points somewhere else entirely. It works on your machine at the root, and fails once it's deployed under a prefix.

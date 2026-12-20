@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useCurriculum } from '../curriculum';
 import { t } from '../i18n';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 import { InlineMd } from '../viz/InlineMd';
 import { useReadingValue } from './ReadingState';
 import { say } from './Workbench';
@@ -120,7 +121,7 @@ export function Checkpoint({ source }: { source: string }) {
   );
   const titleOf = (key: string) => data?.modules.flatMap((m) => m.items).find((i) => i.key === key)?.title ?? key;
   const lessonLink = (key: string) => (
-    <a href={`/learn/${key}`} onClick={onLinkClick}>
+    <a href={courseUrl(`/learn/${key}`)} onClick={onLinkClick}>
       {titleOf(key)}
     </a>
   );

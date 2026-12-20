@@ -2,12 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from 'react-dom';
 import { AppWindow, PanelTopOpen } from 'lucide-react';
 import { currentLanguage } from '../i18n';
+import { savedKey } from '../profile';
 
 export const say = (en: string, mn: string) => (currentLanguage() === 'mn' ? mn : en);
 
 export function recall<T>(key: string, fallback: T): T {
   try {
-    const s = localStorage.getItem('forge-studio-' + key);
+    const s = localStorage.getItem(savedKey('forge-studio-' + key));
     return s === null ? fallback : (JSON.parse(s) as T);
   } catch {
     return fallback;
@@ -16,7 +17,7 @@ export function recall<T>(key: string, fallback: T): T {
 
 export function remember(key: string, value: unknown) {
   try {
-    localStorage.setItem('forge-studio-' + key, JSON.stringify(value));
+    localStorage.setItem(savedKey('forge-studio-' + key), JSON.stringify(value));
     return true;
   } catch {
     return false;

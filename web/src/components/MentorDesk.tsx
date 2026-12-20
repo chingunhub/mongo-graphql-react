@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { GripHorizontal, PanelRightOpen, PanelRightClose, RotateCcw, X, Minus } from 'lucide-react';
 import { MentorPanel, type MentorItem } from './MentorPanel';
 import { Splitter, usePaneSize } from './Splitter';
-import { PaneWindow, PopButton, PopupNotice, say, useMovable, useNarrow, usePopout, usePreference } from './Workbench';
+import { PaneWindow, PopButton, PopupNotice, remember, say, useMovable, useNarrow, usePopout, usePreference } from './Workbench';
 import { t } from '../i18n';
 
 type Prompt = { itemKey: string; text: string };
@@ -81,13 +81,7 @@ export function useMentorDesk(item: MentorItem | null) {
   }, [item?.key]);
   useEffect(() => {
     // Never reopen a minimized conversation at the next launch.
-    if (open && hidden) {
-      try {
-        localStorage.setItem('forge-studio-mentor', 'false');
-      } catch {
-        /* ephemeral preferences */
-      }
-    }
+    if (open && hidden) remember('mentor', false);
   }, [open, hidden]);
   const button = (
     <div className="mentor-launch">

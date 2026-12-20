@@ -16,6 +16,7 @@ import {
 import type { JourneyFrame, ProjectLayer, ProjectPiece } from '../../../shared/relaydesk';
 import { useCurriculum } from '../curriculum';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 import { CodeBlock } from './CodeBlock';
 import { ProjectMachine } from './ProjectMachine';
 import { say, usePreference } from './Workbench';
@@ -128,7 +129,7 @@ export function ProjectMap({
           <code>{part.file}</code>
         </button>
         {target && (
-          <a href={'/learn/' + target} onClick={onLinkClick} title={item?.title}>
+          <a href={courseUrl('/learn/' + target)} onClick={onLinkClick} title={item?.title}>
             {part.step
               ? item?.status === 'passed'
                 ? say('Review step', 'Алхмыг давтах')

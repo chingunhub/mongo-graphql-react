@@ -1,6 +1,7 @@
 import { useCurriculum } from '../curriculum';
 import { t, type StringKey } from '../i18n';
 import { onLinkClick } from '../router';
+import { courseUrl } from '../profile';
 
 const LAYERS: { name: string; color: string; pieces: { step: string; label: string; text?: StringKey }[] }[] = [
   {
@@ -68,7 +69,7 @@ export function ForgeMap() {
                 <a
                   key={i}
                   className={'piece' + (built ? ' built' : '') + (next ? ' next' : '')}
-                  href={st ? `/learn/${st.key}` : undefined}
+                  href={st ? courseUrl(`/learn/${st.key}`) : undefined}
                   onClick={onLinkClick}
                   title={st ? st.title : 'coming soon'}
                 >

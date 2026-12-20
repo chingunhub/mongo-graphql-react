@@ -1,4 +1,5 @@
 import type { Files, RunOutput } from './api';
+import { savedKey } from './profile';
 
 export interface Snapshot {
   id: string;
@@ -49,6 +50,7 @@ export function checkDelta(old: Snapshot['checks'], out: RunOutput | null) {
 // Store outside localStorage, where taking a snapshot could otherwise crowd out
 // the unsaved-draft recovery record. No logs, tests, credentials or reference files.
 export function versionStore(key: string, change?: (old: Snapshot[]) => Snapshot[]): Promise<Snapshot[]> {
+  key = savedKey(key);
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('forge-learner-versions', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('history');

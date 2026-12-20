@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { ROOT, CONTENT_DIR, DATA_DIR } from './paths.js';
+import { ROOT, CONTENT_DIR } from './paths.js';
+import { profileDirectory } from './profiles.js';
 import { writeTree, type Files } from './runner.js';
 import { workspaceFiles, workspaceStatus } from './workspaces.js';
 import type { Curriculum } from './content.js';
@@ -250,7 +251,7 @@ export async function exportRelaydesk(cur: Curriculum, progress: Progress, mode:
     ...workspaceFiles(cur, progress, 'relaydesk', mode),
     ...relaydeskScaffold(mode, mode === 'reference' || status.complete),
   };
-  const parent = join(DATA_DIR, 'exports'); // updates replace the program folder, so not there
+  const parent = join(profileDirectory(), 'exports'); // updates replace the program folder, so not there
   await mkdir(parent, { recursive: true });
   const dir = join(
     parent,

@@ -10,6 +10,8 @@ import type { Item } from '../content.js';
 import { peekItem } from '../progress.js';
 import { addDelta, cleanSpeech, finalTurns, type SpokenTurn } from '../../shared/transcript.js';
 import { onActivity, type Activity } from './activity.js';
+import { activeProfile, withProfile } from '../profiles.js';
+import type { SaveProfile } from '../../shared/profiles.js';
 import { itemContext, progressNote, viewNote } from './context.js';
 import { MENTOR_INSTRUCTIONS, REACT_INSTRUCTIONS, VOICE_BACKEND_NOTE, VOICE_INSTRUCTIONS } from './prompt.js';
 import { costOf, openaiProvider } from './providers/openai.js';
@@ -83,6 +85,7 @@ export interface VoiceHost {
 }
 
 interface Call {
+  profile: SaveProfile;
   id: string;
   item: Item;
   backend: string;
@@ -166,6 +169,10 @@ interface Call {
 }
 
 const calls = new Map<string, Call>();
+function profileCall(id: string) {
+  const c = calls.get(id);
+  return c?.profile.id === activeProfile().id ? c : undefined;
+}
 
 // Live reports cumulative usage intermittently. Keep the call clock separate
 // from the 15-second startup charge, which counts toward active voice time.
@@ -893,7 +900,9 @@ function finish(host: VoiceHost, c: Call, reason: string, finalSeconds?: number)
     last.model = `${VOICE_MODEL} + ${c.backend}`;
     last.cost = totalCost(c);
   }
-  for (const p of saved) host.saveTurns(p.item, p.turns);
+  withProfile(c.profile, () => {
+    for (const p of saved) host.saveTurns(p.item, p.turns);
+  });
   host.spend(totalCost(c));
   setTimeout(() => calls.delete(c.id), KEEP_MS).unref();
 }
@@ -945,7 +954,7 @@ function view(c: Call) {
 
 export function mountVoice(app: Express, host: VoiceHost) {
   onActivity((a) => {
-    for (const c of calls.values()) follow(host, c, a);
+    for (const c of calls.values()) if (c.profile.id === activeProfile().id) follow(host, c, a);
   });
 
   const fail = (res: import('express').Response, status: number, err: MentorError) =>
@@ -959,7 +968,7 @@ export function mountVoice(app: Express, host: VoiceHost) {
     const link = host.openai()?.voice;
     if (!link) return fail(res, 400, mentorError('noVoiceKey', 'Voice needs an OpenAI key.'));
     // One learner, one call: a call left behind by a reloaded or closed page is ended, not in the way.
-    for (const old of calls.values()) if (!old.ended) void end(host, old, 'replaced');
+    for (const old of calls.values()) if (!old.ended) void withProfile(old.profile, () => end(host, old, 'replaced'));
 
     const nudges = req.body?.nudges !== false;
     const backend = host.backendModel();
@@ -1002,6 +1011,7 @@ export function mountVoice(app: Express, host: VoiceHost) {
       return fail(res, 502, openaiProvider.friendly(e, VOICE_MODEL));
     }
     const c: Call = {
+      profile: activeProfile(),
       id,
       item,
       backend,
@@ -1064,7 +1074,7 @@ export function mountVoice(app: Express, host: VoiceHost) {
     }
     c.lookBase = { ...c.files };
     calls.set(id, c);
-    sideband.on('event', (ev) => onEvent(host, c, ev as { type: string }));
+    sideband.on('event', (ev) => withProfile(c.profile, () => onEvent(host, c, ev as { type: string })));
     sideband.on('error', (e) => {
       // Errors from OpenAI arrive here too; a socket failure is logged without its details.
       const text = scrub(e.error?.error?.message ?? e.message ?? 'sideband error');
@@ -1072,20 +1082,20 @@ export function mountVoice(app: Express, host: VoiceHost) {
       if (!c.error) c.error = mentorError('other', text);
     });
     sideband.on('close', () => {
-      if (!c.saved) finish(host, c, c.ended ?? 'connection_lost');
+      if (!c.saved) withProfile(c.profile, () => finish(host, c, c.ended ?? 'connection_lost'));
     });
     res.json({ id, sdp: created.transport.sdp, maxSeconds: MAX_SECONDS, backend, voiceModel: VOICE_MODEL });
   });
 
   app.get('/api/mentor/voice/session', (req, res) => {
-    const c = calls.get(String(req.query.id ?? ''));
+    const c = profileCall(String(req.query.id ?? ''));
     if (!c) return fail(res, 404, mentorError('noCall', 'No such call.'));
     res.json(view(c));
   });
 
   /** What only the browser knows: the learner's view and what they type. */
   app.post('/api/mentor/voice/event', (req, res) => {
-    const c = calls.get(String(req.body?.id ?? ''));
+    const c = profileCall(String(req.body?.id ?? ''));
     if (!c || c.ended) return fail(res, 404, mentorError('noCall', 'No such call.'));
     if (req.body?.type === 'typed') {
       const text = typeof req.body.text === 'string' ? req.body.text.trim().slice(0, MAX_TYPED) : '';
@@ -1116,7 +1126,7 @@ export function mountVoice(app: Express, host: VoiceHost) {
   // Experiments only, with FORGE_MENTOR_VOICE_DEBUG=1: trigger server-side messages to the backend.
   if (DEBUG) {
     app.post('/api/mentor/voice/debug', async (req, res) => {
-      const c = calls.get(String(req.body?.id ?? ''));
+      const c = profileCall(String(req.body?.id ?? ''));
       if (!c || c.ended) return fail(res, 404, mentorError('noCall', 'No such call.'));
       const text = String(req.body?.text ?? '');
       if (req.body?.op === 'tell') tellBackend(c, text, 'exp_tell');
@@ -1138,7 +1148,7 @@ export function mountVoice(app: Express, host: VoiceHost) {
   }
 
   app.post('/api/mentor/voice/nudges', (req, res) => {
-    const c = calls.get(String(req.body?.id ?? ''));
+    const c = profileCall(String(req.body?.id ?? ''));
     if (!c) return fail(res, 404, mentorError('noCall', 'No such call.'));
     c.nudges = req.body?.on === true;
     if (!c.nudges) c.nudge = null;
@@ -1147,7 +1157,7 @@ export function mountVoice(app: Express, host: VoiceHost) {
 
   /** "Keep going" past the soft cap: listen again, and ask next at the following step. */
   app.post('/api/mentor/voice/continue', (req, res) => {
-    const c = calls.get(String(req.body?.id ?? ''));
+    const c = profileCall(String(req.body?.id ?? ''));
     if (!c || c.ended) return fail(res, 404, mentorError('noCall', 'No such call.'));
     if (c.asking) {
       c.asking = null;
@@ -1159,7 +1169,7 @@ export function mountVoice(app: Express, host: VoiceHost) {
   });
 
   app.post('/api/mentor/voice/end', async (req, res) => {
-    const c = calls.get(String(req.body?.id ?? ''));
+    const c = profileCall(String(req.body?.id ?? ''));
     if (!c) return fail(res, 404, mentorError('noCall', 'No such call.'));
     await end(host, c, 'close_requested');
     res.json(view(c));

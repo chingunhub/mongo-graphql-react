@@ -112,6 +112,8 @@ const ports = [
   ['Course', paths.PORT, 'FORGE_PORT'],
   ['Reference API', paths.REFERENCE_PORT, 'FORGE_REFERENCE_PORT'],
   ['Your project', paths.LAUNCH_PORT, 'FORGE_LAUNCH_PORT'],
+  ['Relaydesk example', paths.RELAYDESK_PORT, 'FORGE_RELAYDESK_PORT'],
+  ['Your Relaydesk', paths.RELAYDESK_PORT + 1, 'FORGE_RELAYDESK_PORT'],
 ];
 for (const [name, port, setting] of ports) {
   const state = await portState(port);
