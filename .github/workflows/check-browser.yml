@@ -39,7 +39,7 @@ jobs:
           root="$HOME/Library/Application Support/ForgeAcademy"
           launcher() { "$root/runtime/node/bin/node" "$root/app/scripts/app.mjs" "$@"; }
           trap 'if [[ -f "$root/app/scripts/app.mjs" ]]; then launcher stop || true; fi' EXIT
-          for build in 0.4.1 0.5.1 candidate; do
+          for build in 0.4.1 0.5.2 candidate; do
             if [[ "$build" == candidate ]]; then
               version=$(node -p "require('./package.json').version")
               FORGE_RELEASE="$PWD/release" bash release/install.sh
@@ -65,7 +65,9 @@ jobs:
             launcher stop
             if [[ "$build" == candidate ]]; then
               sleep 2
-              launcher --no-open --stop-on-close
+              # Launch the packaged icon through macOS. Playwright supplies the
+              # window so the check can also close it and verify shutdown.
+              open -nW "$HOME/Applications/Forge Academy.app" --env "FORGE_DATA=$FORGE_DATA" --args --no-open --stop-on-close
               "$root/runtime/node/bin/node" --input-type=module - "$port" <<'NODE'
           import { checkDesktop } from './tests/tools/browser-performance.mjs';
           await checkDesktop('http://127.0.0.1:' + process.argv[2]);

@@ -144,8 +144,16 @@ test('the Mac app points at the installed copy', { skip }, () => {
   assert.ok(launcher.includes('Application Support/ForgeAcademy/app/scripts/app.mjs"'), launcher);
   assert.equal(bash(`test -x "${unix(join(contents, 'MacOS', 'Forge Academy'))}"`).status, 0);
   assert.equal(readFileSync(join(contents, 'Resources', 'forge.icns'), 'utf8'), 'icon');
-  assert.ok(readFileSync(join(contents, 'Info.plist'), 'utf8').includes('<string>Forge Academy</string>'));
+  const plist = readFileSync(join(contents, 'Info.plist'), 'utf8');
+  assert.ok(plist.includes('<string>Forge Academy</string>'));
+  assert.match(plist, /<key>LSUIElement<\/key>\s*<true\s*\/>/, 'the browser owns the window on macOS');
   assert.ok(existsSync(join(mac.home, 'Desktop', 'Forge Academy.app')));
+  const launch = bash('"$HOME/Desktop/Forge Academy.app/Contents/MacOS/Forge Academy" --no-open --stop-on-close', {
+    HOME: unix(mac.home),
+    FAKE_LOG: unix(join(mac.dir, 'calls.log')),
+  });
+  assert.equal(launch.status, 0, launch.output);
+  assert.match(mac.calls(), /app\.mjs --no-open --stop-on-close\n$/);
 });
 
 test('an Intel Mac gets the Intel downloads', { skip }, () => {
