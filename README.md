@@ -80,7 +80,8 @@ It's off until you add your own API key from [OpenAI](https://platform.openai.co
 
 With an OpenAI key, **🎙 Talk** in the mentor panel starts a voice call, like having an instructor beside you. It follows what you do while you work: what you save, your test results, the hints you open, the part of a lesson you're reading. Now and then it speaks up on its own, with a short word about an edit or a check-in when the same test keeps failing. The **Nudges** switch turns that off, so it only answers. When code would help, it puts a snippet in the chat panel instead of reading it out. You can also type during a call, to paste an error for example, and it answers out loud. What was said is kept with the chat, so you can carry on by typing.
 
-- **Voice is English only**, even with the Mongolian interface. No voice model handles Mongolian well enough yet.
+- **Voice** uses OpenAI’s [GPT-Live 1.2](https://developers.openai.com/api/docs/models/gpt-live-1.2) by default. The call details show the voice model alongside the model that helps with code and tools. Set `FORGE_MENTOR_VOICE_MODEL` before starting the server to override only the voice model.
+- The mentor speaks English even when you use the Mongolian interface.
 - **Use headphones.** Through laptop speakers the mentor hears itself.
 - **What's sent**: your microphone audio goes straight from the browser to OpenAI during the call. The same item details as the chat go through the app, which still keeps your key to itself.
 - **Cost**: voice is $0.05 a minute, plus a little for the model that does the thinking. Calls in our tests came to about 5–10¢ a minute. The call bar shows the running cost, and at $2 the call stops listening and asks whether to keep going.

@@ -31,6 +31,7 @@ interface CallView {
   seconds: number;
   maxSeconds: number;
   voiceCost: number;
+  voiceModel: string;
   backendCost: number | null;
   cost: number | null;
   backend: string;
@@ -682,9 +683,6 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
       });
     } else if (ev.type === 'session.started') {
       setCall((c) => (c && c.phase === 'connecting' ? { ...c, phase: 'live' } : c));
-    } else if (ev.type === 'session.usage.updated') {
-      const s = Number((ev.usage as { seconds?: number })?.seconds ?? 0);
-      setCall((c) => (c ? { ...c, seconds: Math.max(c.seconds, s) } : c));
     } else if (ev.type === 'session.closed') {
       callEnded(String(ev.reason ?? ''));
     }
@@ -762,7 +760,8 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
     const v = await json<CallView>('/api/mentor/voice/end', { method: 'POST', body: JSON.stringify({ id }) }).catch(
       () => null,
     );
-    setCall((c) => (c ? { ...c, view: v ?? c.view, reason: 'close_requested' } : c));
+    if (rtc.current) return; // A new call took over while the previous usage settled.
+    setCall((c) => (c?.id === id ? { ...c, view: v ?? c.view, seconds: v?.seconds ?? c.seconds, reason: 'close_requested' } : c));
     callEnded('close_requested');
   }
 
@@ -1064,7 +1063,8 @@ export function MentorPanel({ item, onClose }: { item: MentorItem | null; onClos
                 <div className="mentor-meta">
                   {t('mentor.voice.cost', {
                     time: clock(call.seconds),
-                    voice: money((call.seconds / 60) * 0.05),
+                    voiceModel: call.view?.voiceModel ?? '',
+                    voice: money(call.view?.voiceCost),
                     backend: call.view?.backend ?? '',
                     backendCost: money(call.view ? call.view.backendCost : 0),
                   })}

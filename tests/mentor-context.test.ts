@@ -6,11 +6,44 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Turn, Connection } from '../server/mentor/providers/types';
+import { addDelta, finalTurns, type SpokenTurn } from '../shared/transcript.js';
+
+test('overlapping Live transcripts keep each speaker together without merging later questions', () => {
+  const turns: SpokenTurn[] = [];
+  // Both channels emit words until the tutor pauses before the learner has finished.
+  addDelta(turns, 'user', 'What is this lesson', 2600, 3600);
+  addDelta(turns, 'assistant', 'It covers', 3600, 3800);
+  addDelta(turns, 'user', ' about ?', 3800, 4200);
+  addDelta(turns, 'assistant', ' reading', 4200, 5400);
+  addDelta(turns, 'user', ' Please answer in just one', 5400, 6200);
+  addDelta(turns, 'user', ' short', 6400, 6600);
+  addDelta(turns, 'user', ' sentence.', 7000, 7400);
+  addDelta(turns, 'assistant', ' a grid.', 7400, 8400);
+  addDelta(turns, 'user', 'Next?', 8600, 9000);
+  assert.deepEqual(finalTurns(turns).map((t) => t.text), [
+    'What is this lesson about? Please answer in just one short sentence.',
+    'It covers reading a grid.',
+    'Next?',
+  ]);
+  // A lesson change or a typed message keeps adjacent speech separate.
+  addDelta(turns, 'user', 'New page', 9000, 9400, turns.length);
+  turns.push({ role: 'user', text: 'typed', kind: 'typed' });
+  addDelta(turns, 'user', 'Read it', 9400, 9800);
+  assert.deepEqual(turns.slice(2).map((t) => t.text), ['Next?', 'New page', 'typed', 'Read it']);
+  addDelta(turns, 'assistant', 'Call fill', 10000, 10400);
+  addDelta(turns, 'assistant', 'Rect.', 10400, 10600);
+  addDelta(turns, 'assistant', 'Then check', 11000, 11400);
+  turns.push({ role: 'user', text: 'Why?', kind: 'typed' });
+  addDelta(turns, 'assistant', '.', 11400, 11600);
+  addDelta(turns, 'assistant', 'Because', 13000, 13200);
+  assert.deepEqual(turns.slice(-3).map((t) => t.text), ['Call fillRect. Then check.', 'Why?', 'Because']);
+});
 
 // Import all data-owning modules only after isolating the profile. Never load a real API key.
 const directory = mkdtempSync(join(tmpdir(), 'forge-mentor-test-'));
 process.env.FORGE_DATA = directory;
 delete process.env.FORGE_MENTOR_OPENAI_KEY;
+delete process.env.FORGE_MENTOR_VOICE_MODEL;
 delete process.env.FORGE_MENTOR_ANTHROPIC_KEY;
 const { mountMentor } = await import('../server/mentor/routes');
 const { openaiProvider } = await import('../server/mentor/providers/openai');
@@ -27,6 +60,9 @@ const turns: Turn[] = [],
 class Sideband extends EventEmitter {
   send(event: unknown) {
     sent.push(event);
+    if ((event as { type: string }).type === 'session.close') {
+      setImmediate(() => this.emit('event', { type: 'session.closed', usage: { seconds: 30 } }));
+    }
   }
   close() {}
 }
@@ -117,11 +153,19 @@ test('voice navigation refreshes full backend context even when both tasks have 
     remember: false,
   });
   await chat(a.key);
-  await post('voice/session', {
+  const started = await post('voice/session', {
     itemKey: a.key,
     sdp: 'v=0\r\n',
     nudges: false,
   });
+  const { id, voiceModel } = JSON.parse(started);
+  assert.equal(configs[0].session.model, 'gpt-live-1.2');
+  assert.equal(voiceModel, configs[0].session.model);
+  assert.equal(configs[0].transport.type, 'webrtc');
+  const active = await (await fetch(origin + '/api/mentor/voice/session?id=' + id)).json();
+  assert.equal(active.voiceModel, voiceModel);
+  assert.equal(active.voiceCost, 0.0125);
+  assert.equal(active.backend, configs[0].session.delegation.responses.model);
   assert.match(configs[0].session.delegation.responses.instructions, new RegExp(a.key));
   sent.length = 0;
   emitActivity({ type: 'open', item: b });
@@ -144,7 +188,9 @@ test('voice-to-text handoff supplies the new project step, then keeps it across 
     start_ms: 120,
     end_ms: 200,
   });
-  event('session.closed');
+  event('session.usage.updated', { usage: { seconds: 20 } });
+  const closed = JSON.parse(await post('voice/end', { id: 'call-' + calls }));
+  assert.equal(closed.voiceCost, 0.025);
   assert.equal(loadThread('openai', 'project-taskforge')?.contextItem, a.key);
   assert.equal(loadThread('openai', 'project-taskforge')?.lastItem, b.key);
   await chat(b.key);

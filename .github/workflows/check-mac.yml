@@ -1,0 +1,69 @@
+name: Check Mac update
+
+# Manual only. Exercise the public installers in a disposable home without API keys.
+on:
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Currently installed version, without the v
+        required: true
+        type: string
+      expected:
+        description: Expected latest version, without the v
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Install the previous version, complete a lesson and update
+        env:
+          BEFORE: ${{ inputs.previous }}
+          AFTER: ${{ inputs.expected }}
+          FORGE_NO_OPEN: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for version in "$BEFORE" "$AFTER"; do
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          done
+          export HOME="$(mktemp -d "$RUNNER_TEMP/course.XXXXXX")"
+          mkdir -p "$HOME/Desktop"
+          root="$HOME/Library/Application Support/ForgeAcademy"
+          releases="https://github.com/$GITHUB_REPOSITORY/releases"
+          url=http://127.0.0.1:4500
+          launcher() { "$root/runtime/node/bin/node" "$root/app/scripts/app.mjs" "$@"; }
+          trap 'if [[ -f "$root/app/scripts/app.mjs" ]]; then launcher stop || true; fi' EXIT
+
+          # The previous installer normally fetches the latest archive. Pin this install only.
+          previous="$releases/download/v$BEFORE"
+          curl -fsSL --retry 3 "$previous/install.sh" -o "$HOME/previous.sh"
+          FORGE_RELEASE="$previous" /bin/bash "$HOME/previous.sh"
+          curl -fsS "$url/api/progress/export" | jq -e --arg v "$BEFORE" '.app == $v'
+          lesson=$(curl -fsS "$url/api/curriculum" | jq -er 'first(.modules[].items[] | select(.kind == "lesson") | .key)')
+          curl -fsS -X POST "$url/api/items/$lesson/complete" | jq -e '.ok'
+          launcher stop
+          sleep 3
+
+          # Relaunch without the old download URL so the app checks its normal update feed.
+          launcher --no-open
+          curl -fsS "$url/api/update" | jq -e --arg v "$AFTER" --arg url "$releases/latest/download/install.sh" \
+            '.latest == $v and .command == ("curl -fsSL " + $url + " | bash")'
+          curl -fsSL --retry 3 "$releases/latest/download/install.sh" | /bin/bash
+          curl -fsS "$url/api/health" | jq -e '.ok'
+          curl -fsS "$url/api/progress/export" | jq -e --arg v "$AFTER" \
+            '.platform == "darwin" and .app == $v and .summary.done == 1'
+          curl -fsS "$url/api/update" | jq -e --arg v "$AFTER" '.current == $v and .latest == null'
+          bundle="$HOME/Desktop/Forge Academy.app/Contents"
+          plutil -lint "$bundle/Info.plist"
+          test -x "$bundle/MacOS/Forge Academy"
+          test -s "$bundle/Resources/forge.icns"
+          echo "Verified $BEFORE to $AFTER on $(uname -m) with saved lesson progress."

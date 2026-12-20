@@ -17,7 +17,7 @@ import { mentorError, scrub, type Connection, type MentorError, type VoiceLink }
 import type { DisplayMessage } from './threads.js';
 import { runTool, toolSpecs, type MentorDeps, type ToolSpec } from './tools.js';
 
-const VOICE_MODEL = process.env.FORGE_MENTOR_VOICE_MODEL ?? 'gpt-live-1';
+const VOICE_MODEL = process.env.FORGE_MENTOR_VOICE_MODEL?.trim() || 'gpt-live-1.2';
 const VOICE_USD_PER_MINUTE = 0.05;
 /** A hard stop per call while voice is a spike, so a forgotten call can't run up the bill. */
 const MAX_SECONDS = Number(process.env.FORGE_MENTOR_VOICE_MAX_SECONDS) || 3600;
@@ -106,6 +106,9 @@ interface Call {
   timer: ReturnType<typeof setInterval>;
   ctl: AbortController;
   saved: boolean;
+  stoppedAt?: number;
+  closing?: Promise<void>;
+  resolveClose?: () => void;
   /** The cost at which the panel next asks whether to keep going. */
   capAt: number;
   /** When the panel started asking; the learner's microphone is muted meanwhile. */
@@ -164,7 +167,11 @@ interface Call {
 
 const calls = new Map<string, Call>();
 
-const voiceCost = (c: Call) => (c.seconds / 60) * VOICE_USD_PER_MINUTE;
+// Live reports cumulative usage intermittently. Keep the call clock separate
+// from the 15-second startup charge, which counts toward active voice time.
+const elapsed = (c: Call) => Math.max(0, Math.floor(((c.stoppedAt ?? Date.now()) - c.started) / 1000));
+const billable = (c: Call) => c.saved ? c.seconds : Math.max(15, c.seconds, elapsed(c));
+const voiceCost = (c: Call) => (billable(c) / 60) * VOICE_USD_PER_MINUTE;
 const totalCost = (c: Call) => (c.backendCost === null ? null : voiceCost(c) + c.backendCost);
 
 /** Voice only: the mentor can't read code aloud, so it puts a snippet in the learner's panel. */
@@ -220,7 +227,7 @@ const lastSpoken = (c: Call, role: 'user' | 'assistant') =>
 function addSpeech(c: Call, role: 'user' | 'assistant', delta: string, start?: number, end?: number) {
   const before = c.turns.length;
   const heard = cleanSpeech(lastSpoken(c, role)?.text ?? '');
-  addDelta(c.turns, role, delta, start, end);
+  addDelta(c.turns, role, delta, start, end, c.parts.at(-1)!.from);
   // A microphone near a keyboard hears typing, which comes through as "[typing]" and the like.
   // Only real words count as someone speaking.
   const words = cleanSpeech(lastSpoken(c, role)?.text ?? '');
@@ -371,8 +378,7 @@ function onEvent(host: VoiceHost, c: Call, ev: { type: string; [k: string]: unkn
       return;
     }
     case 'session.closed': {
-      c.seconds = Math.max(c.seconds, Number((ev.usage as { seconds?: number })?.seconds ?? 0));
-      return finish(host, c, String(ev.reason ?? 'closed'));
+      return finish(host, c, String(ev.reason ?? 'closed'), (ev.usage as { seconds?: number })?.seconds);
     }
     case 'error': {
       c.error = callError(ev.error as { code?: string; message?: string } | undefined);
@@ -802,7 +808,10 @@ function follow(host: VoiceHost, c: Call, a: Activity) {
 
 /** Once a second: sums up saves, notices a stuck learner, and lets a waiting nudge out when it's quiet. */
 function tick(host: VoiceHost, c: Call) {
+  if (c.ended) return;
   const now = Date.now();
+  if (elapsed(c) >= MAX_SECONDS) return void end(host, c, 'limit');
+  checkCap(c);
   if (c.asking) {
     if (now - c.asking > ASK_MS) void end(host, c, 'cap');
     return;
@@ -851,8 +860,14 @@ function tick(host: VoiceHost, c: Call) {
 }
 
 /** Saves the call once: its turns into the thread, its cost into the session total. */
-function finish(host: VoiceHost, c: Call, reason: string) {
+function finish(host: VoiceHost, c: Call, reason: string, finalSeconds?: number) {
+  if (c.saved) return;
   if (!c.ended) c.ended = reason;
+  c.stoppedAt ??= Date.now();
+  c.seconds = finalSeconds !== undefined && Number.isFinite(finalSeconds)
+    ? Math.max(c.seconds, finalSeconds) : billable(c);
+  c.saved = true;
+  c.resolveClose?.();
   clearInterval(c.timer);
   c.ctl.abort();
   try {
@@ -860,8 +875,6 @@ function finish(host: VoiceHost, c: Call, reason: string) {
   } catch {
     /* already closed */
   }
-  if (c.saved) return;
-  c.saved = true;
   // Each item's part of the call goes into that item's thread. The call's cost sits on the last
   // thing the mentor said.
   const saved = c.parts
@@ -887,8 +900,12 @@ function finish(host: VoiceHost, c: Call, reason: string) {
 
 /** Asks OpenAI to close the call, and hangs up if it doesn't answer in a few seconds. */
 async function end(host: VoiceHost, c: Call, reason: string) {
-  if (c.ended) return;
+  if (c.ended) return c.closing;
   c.ended = reason;
+  c.stoppedAt = Date.now();
+  // The browser releases the mic first. Return the final provider usage
+  // after session.closed or the existing bounded hangup fallback.
+  c.closing = new Promise<void>((resolve) => { c.resolveClose = resolve; });
   try {
     c.sideband.send({ type: 'session.close' });
   } catch {
@@ -899,17 +916,19 @@ async function end(host: VoiceHost, c: Call, reason: string) {
     c.link.hangup(c.id).catch(() => {});
     finish(host, c, reason);
   }, 4000).unref();
+  return c.closing;
 }
 
 function view(c: Call) {
   return {
     id: c.id,
-    seconds: c.seconds,
+    seconds: elapsed(c),
     maxSeconds: MAX_SECONDS,
     voiceCost: voiceCost(c),
     backendCost: c.backendCost,
     cost: totalCost(c),
     backend: c.backend,
+    voiceModel: VOICE_MODEL,
     tools: c.tools,
     /** Snippets shown so far, in order, for the panel during the call. */
     codes: c.turns.filter((t) => t.kind === 'code').map((t) => t.text),
